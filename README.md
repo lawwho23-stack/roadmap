@@ -52,7 +52,7 @@ After the owner selects the exact email and configures `ADMIN_EMAIL`, the owner 
 npm run admin:create
 ```
 
-With managed Auth enabled, this command uses the authenticated Neon owner CLI to create or find that identity, grant its managed `admin` role, and create its AC administrator profile with the same ID. It is a privileged operation against the selected branch. The first administrator signs in through Google with that exact email; this path does not generate a password or send verification email. An existing AC profile is not silently promoted by rerunning the command.
+With managed Auth enabled, this command uses the authenticated Neon owner CLI to create or find that identity, grant its managed `admin` role, and create its AC administrator profile with the same ID. It is a privileged operation against the selected branch. Bootstrap does not generate a password or send verification email. The owner can use linked Google authentication or set a password through Neon's supported recovery flow. An existing AC profile is not silently promoted by rerunning the command.
 
 Application requests never receive a Neon management API credential. Subsequent paid-member creation and password resets use the managed SDK with the signed-in administrator's session.
 
@@ -84,7 +84,7 @@ The browser suite uses only the disposable `.local-db-e2e` PGlite fixtures. Its 
 
 An actual-Neon verification has also passed through the running app: password sign-in, temporary-password replacement, resource reads, persisted bookmarks/completion, member/admin separation, rejected email signup, membership expiry, managed sign-out, and new-password session restoration after reload. The test member had no local `ac.account` credential row. Its temporary fixture identity/data, private credential file, and temporary migration branch were removed afterward.
 
-The owner-approved administrator bootstrap has completed. Live human Google sign-in and signed-in cloud administrator workflows have **not** been verified. Local callback tests exercise provider/state/linking handling without claiming a live Google authorization.
+The owner-approved administrator bootstrap has completed. The owner's password sign-in and access to the administrator page have been verified against managed Neon Auth. Live human Google sign-in and cloud administrator content/membership mutations have **not** been verified. Local callback tests exercise provider/state/linking handling without claiming a live Google authorization.
 
 `npm run verify:neon` is an optional **live** test, not a routine local suite. It requires a separately prepared private `.env.neon-verification` fixture for an ordinary temporary member in the linked project and a running local app server. The completed fixture has been removed, so this command is not runnable again until another isolated fixture is prepared. Never substitute an administrator or a real customer's account. Optional overrides are `NEON_VERIFICATION_FILE`, `NEON_VERIFY_APP_URL`, and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`; do not commit the fixture or print its credentials.
 
@@ -95,6 +95,8 @@ For a standalone local-only playground, clear both remote database URLs and all 
 The two committed Drizzle migrations own only the `ac` schema; Neon owns `neon_auth`. Run `npm run db:generate` after editing the application schema, inspect the generated SQL, and apply/verify it on a development branch before production. Migration connections prefer `DATABASE_URL_UNPOOLED`. Do not use schema-push against the shared project or directly mutate managed credential/session tables.
 
 Import this directory as the Vercel project root. Configure `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, and `NEON_AUTH_COOKIE_SECRET` for the intended branch before building. Never enable `AC_LOCAL_DB` there. The Node.js `pg`/Drizzle integration uses `attachDatabasePool` on Vercel; no Cloudflare Worker or separate backend server is required.
+
+The code repository is [lawwho23-stack/roadmap](https://github.com/lawwho23-stack/roadmap). The Vercel project is `roadmap` in `lawwho23-stacks-projects`, with the repository root as its app root, Node.js 26.x, `pnpm install --frozen-lockfile`, and `npm run build`. `.vercelignore` excludes local environment files, Neon CLI linkage, local databases, and generated artifacts from CLI uploads. Configure secrets through Vercel's environment settings; they are never part of the repository or deployment source archive.
 
 Before enabling member access on a domain:
 
