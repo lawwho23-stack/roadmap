@@ -1,0 +1,5 @@
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+export function Logo({ className, compact = false, href = "/" }: { className?: string; compact?: boolean; href?: string }) {
+  return <Link href={href} aria-label="AC home" className={cn("inline-flex shrink-0 items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}><svg className="size-9 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="15" fill="currentColor" className="text-primary" /><path d="m10 43 9-23h5l9 23h-6l-1.5-4.5h-8L16 43h-6Zm9-9h5l-2.5-8L19 34Z" fill="#080e20" /><path d="M53 22.7a13 13 0 0 0-8-2.7c-7.3 0-12 4.8-12 12s4.7 12 12 12a13 13 0 0 0 8-2.7v-6.1c-2.7 2.4-4.4 3.4-7.3 3.4-4.2 0-6.8-2.8-6.8-6.6s2.6-6.6 6.8-6.6c2.9 0 4.6 1 7.3 3.4v-6.1Z" fill="#080e20" /></svg>{!compact && <span className="flex flex-col"><span className="text-lg font-semibold leading-5 tracking-tight">AC</span><span className="mt-0.5 text-[11px] uppercase leading-4 tracking-[0.14em] text-muted-foreground">Learn. Build. Repeat.</span></span>}</Link>;
+}

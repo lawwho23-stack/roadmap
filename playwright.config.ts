@@ -1,0 +1,40 @@
+import { defineConfig, devices } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "./tests/e2e",
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  forbidOnly: Boolean(process.env.CI),
+  reporter: [["list"], ["html", { open: "never" }]],
+  use: {
+    baseURL: "http://127.0.0.1:3100",
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined },
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: {
+    command: "node_modules/.bin/tsx scripts/prepare-e2e.ts && node_modules/.bin/next dev --webpack -p 3100 --hostname 127.0.0.1",
+    url: "http://127.0.0.1:3100",
+    timeout: 180_000,
+    reuseExistingServer: false,
+    env: {
+      DATABASE_URL: "",
+      DATABASE_URL_UNPOOLED: "",
+      NEON_AUTH_BASE_URL: "",
+      NEON_AUTH_COOKIE_SECRET: "",
+      AC_LOCAL_DB: "true",
+      AC_LOCAL_DB_PATH: "./.local-db-e2e",
+      BETTER_AUTH_SECRET: "local-test-only-strong-secret-1234567890",
+      BETTER_AUTH_URL: "http://127.0.0.1:3100",
+      GOOGLE_CLIENT_ID: "",
+      GOOGLE_CLIENT_SECRET: "",
+      NEXT_TELEMETRY_DISABLED: "1",
+      WATCHPACK_POLLING: "true",
+    },
+  },
+});
