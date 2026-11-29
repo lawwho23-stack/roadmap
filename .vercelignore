@@ -1,0 +1,11 @@
+.git
+.env*
+!.env.example
+.neon
+.local-db*
+.next
+node_modules
+test-results
+playwright-report
+*.tsbuildinfo
+.DS_Store
