@@ -40,14 +40,20 @@ export const loginSession = ac.table("login_session", {
 }, t => [index("login_session_user_idx").on(t.userId), check("login_session_method_check", sql`${t.method} in ('password','oauth')`)]);
 export const roadmap = ac.table("roadmap", {
   id: id(), title: text("title").notNull(), slug: text("slug").notNull().unique(), description: text("description").notNull().default(""),
+  authorIntro: text("author_intro").notNull().default(""),
   status: text("status").notNull().default("draft"), position: integer("position").notNull().default(0), createdAt: createdAt(), updatedAt: updatedAt(),
 }, t => [check("roadmap_status_check", sql`${t.status} in ('draft','published','archived')`)]);
 export const section = ac.table("section", {
   id: id(), roadmapId: text("roadmap_id").notNull().references(() => roadmap.id, { onDelete: "cascade" }),
-  title: text("title").notNull(), description: text("description").notNull().default(""), position: integer("position").notNull().default(0),
+  title: text("title").notNull(), description: text("description").notNull().default(""),
+  experienceNote: text("experience_note").notNull().default(""),
+  whatIBuilt: text("what_i_built").notNull().default(""),
+  estimatedTime: text("estimated_time").notNull().default(""),
+  position: integer("position").notNull().default(0),
 }, t => [index("section_roadmap_idx").on(t.roadmapId)]);
 export const resource = ac.table("resource", {
   id: id(), title: text("title").notNull(), url: text("url").notNull(), description: text("description").notNull().default(""),
+  personalNote: text("personal_note").notNull().default(""),
   source: text("source").notNull().default(""), format: text("format").notNull().default("article"), level: text("level").notNull().default("beginner"),
   externalAccess: text("external_access").notNull().default("free"), durationMinutes: integer("duration_minutes"),
   lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }), tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
@@ -64,6 +70,8 @@ export const sectionResource = ac.table("section_resource", {
   sectionId: text("section_id").notNull().references(() => section.id, { onDelete: "cascade" }),
   resourceId: text("resource_id").notNull().references(() => resource.id, { onDelete: "cascade" }),
   position: integer("position").notNull().default(0), required: boolean("required").notNull().default(true),
+  learnedPart: text("learned_part").notNull().default(""),
+  whyThisSource: text("why_this_source").notNull().default(""),
 }, t => [primaryKey({ columns: [t.sectionId, t.resourceId] }), index("section_resource_resource_idx").on(t.resourceId)]);
 export const bookmark = ac.table("bookmark", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }), resourceId: text("resource_id").notNull().references(() => resource.id, { onDelete: "cascade" }), createdAt: createdAt(),

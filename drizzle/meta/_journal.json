@@ -15,6 +15,13 @@
       "when": 1795951936770,
       "tag": "0001_loving_warbird",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796212881913,
+      "tag": "0002_bouncy_gladiator",
+      "breakpoints": true
     }
   ]
 }

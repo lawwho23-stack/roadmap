@@ -44,13 +44,61 @@ async function main() {
       startsAt: new Date(now.getTime() - 40 * day),
       expiresAt: new Date(now.getTime() + (member.id === "e2e-expired" ? -2 : 90) * day),
     })));
-    await db.insert(schema.roadmap).values({ id: "e2e-roadmap", title: "E2E Web Development", slug: "e2e-web-development", description: "TEST FIXTURE: an isolated browser-test learning path.", status: "published", position: 0 });
-    await db.insert(schema.section).values({ id: "e2e-section", roadmapId: "e2e-roadmap", title: "Frontend foundations", description: "TEST FIXTURE: build an understanding of web interfaces.", position: 0 });
+    await db.insert(schema.roadmap).values({
+      id: "e2e-roadmap",
+      title: "E2E Web Development",
+      slug: "e2e-web-development",
+      description: "TEST FIXTURE: an isolated browser-test learning path.",
+      authorIntro: "TEST FIXTURE: how I walked this roadmap step by step.",
+      status: "published",
+      position: 0,
+    });
+    await db.insert(schema.section).values({
+      id: "e2e-section",
+      roadmapId: "e2e-roadmap",
+      title: "Frontend foundations",
+      description: "TEST FIXTURE: build an understanding of web interfaces.",
+      experienceNote: "TEST FIXTURE: stopping one-shot prompts and reviewing diffs changed my workflow.",
+      whatIBuilt: "TEST FIXTURE: built a small typed component library.",
+      estimatedTime: "2–3 days",
+      position: 0,
+    });
     await db.insert(schema.resource).values([
-      { id: "10000000-0000-4000-8000-000000000001", title: "E2E Frontend Reference", url: "https://example.test/frontend", source: "Browser-test fixture", description: "TEST FIXTURE: a published frontend resource for search and progress checks.", format: "documentation", level: "beginner", externalAccess: "free", status: "published", tags: ["frontend", "testing"], durationMinutes: 15 },
-      { id: "10000000-0000-4000-8000-000000000002", title: "E2E Secret Draft Reference", url: "https://example.test/secret-draft", source: "Browser-test fixture", description: "TEST FIXTURE: must never be visible to members.", format: "article", level: "beginner", externalAccess: "free", status: "draft", tags: ["frontend"] },
+      {
+        id: "10000000-0000-4000-8000-000000000001",
+        title: "E2E Frontend Reference",
+        url: "https://example.test/frontend",
+        source: "Browser-test fixture",
+        description: "TEST FIXTURE: a published frontend resource for search and progress checks.",
+        personalNote: "TEST FIXTURE: my go-to reference when learning this topic.",
+        format: "documentation",
+        level: "beginner",
+        externalAccess: "free",
+        status: "published",
+        tags: ["frontend", "testing"],
+        durationMinutes: 15,
+      },
+      {
+        id: "10000000-0000-4000-8000-000000000002",
+        title: "E2E Secret Draft Reference",
+        url: "https://example.test/secret-draft",
+        source: "Browser-test fixture",
+        description: "TEST FIXTURE: must never be visible to members.",
+        format: "article",
+        level: "beginner",
+        externalAccess: "free",
+        status: "draft",
+        tags: ["frontend"],
+      },
     ]);
-    await db.insert(schema.sectionResource).values({ sectionId: "e2e-section", resourceId: "10000000-0000-4000-8000-000000000001", required: true, position: 0 });
+    await db.insert(schema.sectionResource).values({
+      sectionId: "e2e-section",
+      resourceId: "10000000-0000-4000-8000-000000000001",
+      required: true,
+      learnedPart: "TEST FIXTURE: Chapter 2 — Semantic HTML and accessibility",
+      whyThisSource: "TEST FIXTURE: Clearest examples without filler.",
+      position: 0,
+    });
     await db.insert(schema.settings).values({ id: "site", currency: "USD", monthlyPrice: 1200, annualPrice: 10000, paymentInstructions: "TEST FIXTURE: no real payment method. Do not send money.", contactUrl: "https://example.test/contact", contactLabel: "Test contact" });
     console.log("Prepared isolated E2E fixtures in ./.local-db-e2e. No Neon connection was used.");
   } finally {
