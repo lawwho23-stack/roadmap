@@ -31,7 +31,22 @@ export async function getAdminRoadmap(id: string) {
     db.select().from(resource).orderBy(asc(resource.title)),
     db.select({ link: sectionResource, resource }).from(sectionResource).innerJoin(resource, eq(sectionResource.resourceId, resource.id)).innerJoin(section, eq(sectionResource.sectionId, section.id)).where(eq(section.roadmapId, id)).orderBy(asc(sectionResource.position), asc(resource.title)),
   ]);
-  return { ...item, resources, sections: sections.map(s => ({ ...s, resources: links.filter(l => l.link.sectionId === s.id).map(l => ({ ...l.resource, required: l.link.required, position: l.link.position })) })) };
+  return {
+    ...item,
+    resources,
+    sections: sections.map(s => ({
+      ...s,
+      resources: links
+        .filter(l => l.link.sectionId === s.id)
+        .map(l => ({
+          ...l.resource,
+          required: l.link.required,
+          position: l.link.position,
+          learnedPart: l.link.learnedPart,
+          whyThisSource: l.link.whyThisSource,
+        })),
+    })),
+  };
 }
 
 export async function getAdminResources(q = "") {

@@ -58,7 +58,21 @@ export async function saveRoadmap(_state: AdminResult, form: FormData): Promise<
   const { user: actor } = await requireAdmin();
   return perform(async () => {
     const id = text(form, "id");
-    const values = z.object({ title: z.string().min(2).max(160), slug: z.string().min(2).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase words separated by hyphens for the slug."), description: z.string().max(5000), status: statusSchema }).parse({ title: text(form, "title"), slug: text(form, "slug"), description: text(form, "description"), status: text(form, "status") });
+    const values = z
+      .object({
+        title: z.string().min(2).max(160),
+        slug: z.string().min(2).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase words separated by hyphens for the slug."),
+        description: z.string().max(5000),
+        authorIntro: z.string().max(5000),
+        status: statusSchema,
+      })
+      .parse({
+        title: text(form, "title"),
+        slug: text(form, "slug"),
+        description: text(form, "description"),
+        authorIntro: text(form, "authorIntro"),
+        status: text(form, "status"),
+      });
     if (id) { const rows = await db.update(roadmap).set({ ...values, updatedAt: new Date() }).where(eq(roadmap.id, idSchema.parse(id))).returning({ id: roadmap.id }); check(rows.length, "Roadmap not found."); }
     else { const [max] = await db.select({ position: sql<number>`coalesce(max(${roadmap.position}), -10)::int` }).from(roadmap); await db.insert(roadmap).values({ id: randomUUID(), ...values, position: max.position + 10 }); }
     await audit(actor.id, id ? "roadmap.updated" : "roadmap.created", { title: values.title, slug: values.slug });
@@ -70,7 +84,21 @@ export async function saveSection(_state: AdminResult, form: FormData): Promise<
   const { user: actor } = await requireAdmin();
   return perform(async () => {
     const id = text(form, "id"), roadmapId = idSchema.parse(text(form, "roadmapId"));
-    const values = z.object({ title: z.string().min(2).max(160), description: z.string().max(5000) }).parse({ title: text(form, "title"), description: text(form, "description") });
+    const values = z
+      .object({
+        title: z.string().min(2).max(160),
+        description: z.string().max(5000),
+        experienceNote: z.string().max(8000),
+        whatIBuilt: z.string().max(2000),
+        estimatedTime: z.string().max(80),
+      })
+      .parse({
+        title: text(form, "title"),
+        description: text(form, "description"),
+        experienceNote: text(form, "experienceNote"),
+        whatIBuilt: text(form, "whatIBuilt"),
+        estimatedTime: text(form, "estimatedTime"),
+      });
     const [parent] = await db.select({ id: roadmap.id }).from(roadmap).where(eq(roadmap.id, roadmapId)); check(parent, "Roadmap not found.");
     if (id) { const rows = await db.update(section).set(values).where(and(eq(section.id, idSchema.parse(id)), eq(section.roadmapId, roadmapId))).returning({ id: section.id }); check(rows.length, "Section not found."); }
     else { const [max] = await db.select({ position: sql<number>`coalesce(max(${section.position}), -10)::int` }).from(section).where(eq(section.roadmapId, roadmapId)); await db.insert(section).values({ id: randomUUID(), roadmapId, ...values, position: max.position + 10 }); }
@@ -85,7 +113,31 @@ export async function saveResource(_state: AdminResult, form: FormData): Promise
     const id = text(form, "id");
     const duration = text(form, "durationMinutes");
     const checked = text(form, "lastCheckedAt");
-    const values = z.object({ title: z.string().min(2).max(240), description: z.string().max(10000), source: z.string().min(1).max(160), format: z.enum(["video", "article", "documentation", "course", "website"]), level: z.enum(["beginner", "intermediate", "advanced"]), externalAccess: z.enum(["free", "paid"]), status: statusSchema, durationMinutes: z.number().int().min(1).max(100000).nullable(), tags: z.array(z.string().min(1).max(60)).max(20) }).parse({ title: text(form, "title"), description: text(form, "description"), source: text(form, "source"), format: text(form, "format"), level: text(form, "level"), externalAccess: text(form, "externalAccess"), status: text(form, "status"), durationMinutes: duration ? Number(duration) : null, tags: [...new Set(text(form, "tags").split(",").map(t => t.trim().toLowerCase()).filter(Boolean))] });
+    const values = z
+      .object({
+        title: z.string().min(2).max(240),
+        description: z.string().max(10000),
+        personalNote: z.string().max(8000),
+        source: z.string().min(1).max(160),
+        format: z.enum(["video", "article", "documentation", "course", "website"]),
+        level: z.enum(["beginner", "intermediate", "advanced"]),
+        externalAccess: z.enum(["free", "paid"]),
+        status: statusSchema,
+        durationMinutes: z.number().int().min(1).max(100000).nullable(),
+        tags: z.array(z.string().min(1).max(60)).max(20),
+      })
+      .parse({
+        title: text(form, "title"),
+        description: text(form, "description"),
+        personalNote: text(form, "personalNote"),
+        source: text(form, "source"),
+        format: text(form, "format"),
+        level: text(form, "level"),
+        externalAccess: text(form, "externalAccess"),
+        status: text(form, "status"),
+        durationMinutes: duration ? Number(duration) : null,
+        tags: [...new Set(text(form, "tags").split(",").map(t => t.trim().toLowerCase()).filter(Boolean))],
+      });
     const record = { ...values, url: safeUrl(text(form, "url")), lastCheckedAt: checked ? date(checked, "last checked date") : null, updatedAt: new Date() };
     if (id) { const rows = await db.update(resource).set(record).where(eq(resource.id, idSchema.parse(id))).returning({ id: resource.id }); check(rows.length, "Resource not found."); }
     else await db.insert(resource).values({ id: randomUUID(), ...record });
@@ -99,9 +151,25 @@ export async function attachResource(_state: AdminResult, form: FormData): Promi
   return perform(async () => {
     const sectionId = idSchema.parse(text(form, "sectionId")), resourceId = idSchema.parse(text(form, "resourceId"));
     const required = form.get("required") === "on";
+    const hasMappingFields = form.has("learnedPart") || form.has("whyThisSource");
+    const mapping = z
+      .object({
+        learnedPart: z.string().max(400),
+        whyThisSource: z.string().max(4000),
+      })
+      .parse({
+        learnedPart: text(form, "learnedPart"),
+        whyThisSource: text(form, "whyThisSource"),
+      });
     const [max] = await db.select({ position: sql<number>`coalesce(max(${sectionResource.position}), -10)::int` }).from(sectionResource).where(eq(sectionResource.sectionId, sectionId));
-    await db.insert(sectionResource).values({ sectionId, resourceId, required, position: max.position + 10 }).onConflictDoUpdate({ target: [sectionResource.sectionId, sectionResource.resourceId], set: { required } });
-    await audit(actor.id, "section.resource-attached", { sectionId, resourceId, required });
+    await db
+      .insert(sectionResource)
+      .values({ sectionId, resourceId, required, learnedPart: mapping.learnedPart, whyThisSource: mapping.whyThisSource, position: max.position + 10 })
+      .onConflictDoUpdate({
+        target: [sectionResource.sectionId, sectionResource.resourceId],
+        set: hasMappingFields ? { required, learnedPart: mapping.learnedPart, whyThisSource: mapping.whyThisSource } : { required },
+      });
+    await audit(actor.id, "section.resource-attached", { sectionId, resourceId, required, learnedPart: mapping.learnedPart });
     return { success: "Resource assignment saved." };
   });
 }

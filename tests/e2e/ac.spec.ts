@@ -8,11 +8,21 @@ async function signIn(page: Page, email: string, secret = password) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
-test("public landing is responsive and private resources stay gated", async ({ page }, testInfo) => {
+test("public landing is responsive, supports light/dark theme toggle, walking roadmap, and gates private resources", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Less searching.More building.");
   await expect(page.getByRole("link", { name: "Explore membership", exact: true })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("landing-desktop.png"), fullPage: true });
+  await page.locator("#curriculum").scrollIntoViewIfNeeded();
+  await expect(page.getByText("Software, Web and Stacks").first()).toBeVisible();
+  await expect(page.getByText("Deep Technical and Agentic AI").first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath("landing-desktop-light.png"), fullPage: true });
+  const initialDark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
+  await page.getByRole("button", { name: "Toggle color theme", exact: true }).click();
+  expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(!initialDark);
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(!initialDark);
+  await page.screenshot({ path: testInfo.outputPath("landing-desktop-dark.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("link", { name: "Member sign in" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -25,10 +35,21 @@ test("public landing is responsive and private resources stay gated", async ({ p
   await expect(page.getByText("TEST FIXTURE: no real payment method. Do not send money.", { exact: true })).toBeVisible();
 });
 
-test("paid member can search, bookmark, complete, and retain progress", async ({ page }, testInfo) => {
+test("paid member can read experience notes, part-to-source mappings, search, bookmark, and retain progress", async ({ page }, testInfo) => {
   await signIn(page, "member@example.test");
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: "Welcome back, Test.", exact: true })).toBeVisible();
+  await page.goto("/roadmaps/e2e-web-development");
+  await expect(page.getByText("TEST FIXTURE: how I walked this roadmap step by step.")).toBeVisible();
+  await expect(page.getByText("TEST FIXTURE: stopping one-shot prompts and reviewing diffs changed my workflow.")).toBeVisible();
+  await expect(page.getByText("TEST FIXTURE: built a small typed component library.")).toBeVisible();
+  await expect(page.getByText("TEST FIXTURE: Chapter 2 — Semantic HTML and accessibility")).toBeVisible();
+  await expect(page.getByText("TEST FIXTURE: Clearest examples without filler.")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("roadmap-handbook.png"), fullPage: true });
+  await page.goto("/library/10000000-0000-4000-8000-000000000001");
+  await expect(page.getByText("TEST FIXTURE: my go-to reference when learning this topic.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Roadmap parts I learned from this source" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to part" })).toBeVisible();
   await page.goto("/library");
   await expect(page.getByRole("link", { name: "E2E Frontend Reference", exact: true })).toBeVisible();
   await expect(page.getByText("E2E Secret Draft Reference", { exact: true })).toHaveCount(0);

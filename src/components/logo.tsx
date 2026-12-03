@@ -1,5 +1,79 @@
+import { useId } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+
 export function Logo({ className, compact = false, href = "/" }: { className?: string; compact?: boolean; href?: string }) {
-  return <Link href={href} aria-label="AC home" className={cn("inline-flex shrink-0 items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}><svg className="size-9 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="15" fill="currentColor" className="text-primary" /><path d="m10 43 9-23h5l9 23h-6l-1.5-4.5h-8L16 43h-6Zm9-9h5l-2.5-8L19 34Z" fill="#080e20" /><path d="M53 22.7a13 13 0 0 0-8-2.7c-7.3 0-12 4.8-12 12s4.7 12 12 12a13 13 0 0 0 8-2.7v-6.1c-2.7 2.4-4.4 3.4-7.3 3.4-4.2 0-6.8-2.8-6.8-6.6s2.6-6.6 6.8-6.6c2.9 0 4.6 1 7.3 3.4v-6.1Z" fill="#080e20" /></svg>{!compact && <span className="flex flex-col"><span className="text-lg font-semibold leading-5 tracking-tight">AC</span><span className="mt-0.5 text-[11px] uppercase leading-4 tracking-[0.14em] text-muted-foreground">Learn. Build. Repeat.</span></span>}</Link>;
+  const uid = useId().replace(/:/g, "");
+  const tileId = `ac-tile-${uid}`;
+  const rimId = `ac-rim-${uid}`;
+  const arcId = `ac-arc-${uid}`;
+
+  return (
+    <Link
+      href={href}
+      aria-label="AC home"
+      className={cn("group inline-flex shrink-0 items-center gap-2.5 rounded-lg outline-none", className)}
+    >
+      <span className="relative flex size-8 shrink-0 items-center justify-center rounded-[10px] shadow-[0_2px_12px_-2px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:scale-[1.03] sm:size-9">
+        <svg className="size-full" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id={tileId} x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#161f36" />
+              <stop offset="100%" stopColor="#070a13" />
+            </linearGradient>
+            <linearGradient id={rimId} x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.34" />
+              <stop offset="50%" stopColor="#818cf8" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#34d399" stopOpacity="0.38" />
+            </linearGradient>
+            <linearGradient id={arcId} x1="34" y1="22" x2="52" y2="42" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#a5b4fc" />
+              <stop offset="100%" stopColor="#34d399" />
+            </linearGradient>
+          </defs>
+          <rect
+            x="2"
+            y="2"
+            width="60"
+            height="60"
+            rx="16"
+            fill={`url(#${tileId})`}
+            stroke={`url(#${rimId})`}
+            strokeWidth="1.6"
+          />
+          <path
+            d="M12.5 43L22 20L31.5 43"
+            stroke="#f8fafc"
+            strokeWidth="3.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M16.8 35.5H27.2"
+            stroke="#f8fafc"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeOpacity="0.58"
+          />
+          <path
+            d="M51.5 24.5A10.5 10.5 0 1 0 51.5 40.5"
+            stroke={`url(#${arcId})`}
+            strokeWidth="3.6"
+            strokeLinecap="round"
+          />
+          <circle cx="22" cy="20" r="3.2" fill="#34d399" />
+        </svg>
+      </span>
+
+      {!compact && (
+        <span className="flex items-center gap-2">
+          <span className="text-[15px] font-semibold tracking-[-0.03em] text-foreground">AC</span>
+          <span aria-hidden="true" className="hidden h-3.5 w-px bg-border sm:inline-block" />
+          <span className="hidden text-[13px] font-normal tracking-[-0.01em] text-muted-foreground sm:inline">
+            Roadmap
+          </span>
+        </span>
+      )}
+    </Link>
+  );
 }

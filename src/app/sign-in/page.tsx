@@ -1,10 +1,83 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, Layers3, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { SignInForm } from "@/components/sign-in-form";
+import { AmbientMotionBackground } from "@/components/landing/ambient-motion-bg";
+
 export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: false } };
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
-  return <div className="grid min-h-screen lg:grid-cols-2"><div className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-[#101622] p-12 lg:flex xl:p-16"><div className="pointer-events-none absolute inset-0 subtle-grid" /><div className="relative"><Logo /><div className="mt-36 max-w-md"><span className="mb-7 inline-flex size-12 items-center justify-center rounded-xl border border-primary/20 bg-primary/5"><Layers3 className="size-6 text-primary" /></span><h2 className="text-5xl leading-[1.1] font-semibold tracking-[-0.05em]">Your next step<br />is waiting.</h2><p className="mt-6 max-w-sm text-base leading-relaxed text-muted-foreground">Pick up your roadmap, find what you need, and keep building your understanding.</p><div className="mt-10 flex items-center gap-3 border-t border-border pt-6 text-sm text-muted-foreground"><BookOpen className="size-4 text-primary" />A little progress, every time you return.</div></div></div><p className="relative text-xs text-muted-foreground">AC · Learn. Build. Repeat.</p></div><main className="flex min-h-screen flex-col px-6 py-8 sm:px-12"><div className="flex items-center justify-between lg:justify-end"><div className="lg:hidden"><Logo compact /></div><Link href="/" className="text-sm text-muted-foreground hover:text-foreground">AC home</Link></div><div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-14"><div className="mb-8"><p className="eyebrow">Welcome back</p><h1 className="mt-4 text-3xl font-semibold tracking-[-0.04em]">Sign in to your workspace</h1><p className="mt-3 text-sm leading-relaxed text-muted-foreground">Use the email activated after your payment. Both sign-in methods open the same account.</p></div><SignInForm googleEnabled={Boolean(process.env.NEON_AUTH_BASE_URL || (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET))} initialError={error} /><div className="mt-8 flex items-start gap-2.5 rounded-lg border border-border bg-card px-4 py-3 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" /><p>Accounts are created after payment confirmation. Need access or help signing in? <Link href="/account-help" className="text-blue-300 hover:underline">Contact AC</Link>.</p></div></div><p className="text-center text-xs text-muted-foreground">Your learning journey, one step at a time.</p></main></div>;
+export const dynamic = "force-dynamic";
+
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string | string[] }> }) {
+  const params = await searchParams;
+  const initialError = typeof params.error === "string" ? params.error : undefined;
+  const googleEnabled = Boolean(
+    process.env.NEON_AUTH_BASE_URL || (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+  );
+
+  return (
+    <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-2">
+      {/* Left animated studio obsidian panel */}
+      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-surface/50 p-10 lg:flex">
+        <AmbientMotionBackground />
+        <div className="relative">
+          <Logo />
+        </div>
+        <div className="relative my-auto max-w-md">
+          <p className="eyebrow mb-4">AC · Member Workspace</p>
+          <h2 className="text-4xl font-medium leading-[1.08] tracking-[-0.04em]">
+            <span className="text-platinum">Your roadmap</span>{" "}
+            <span className="text-gradient-brand">is waiting.</span>
+          </h2>
+          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+            Sign in to read every experience note, explore all 13 mapped sources, and track your progress.
+          </p>
+        </div>
+        <p className="relative font-mono text-xs text-muted-foreground">AC · Agentic Coding Roadmap</p>
+      </div>
+
+      {/* Right form panel */}
+      <div className="flex flex-col">
+        <header className="flex h-16 items-center justify-between px-5 sm:px-8">
+          <div className="lg:hidden">
+            <Logo compact />
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
+            <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+              AC home
+            </Link>
+          </div>
+        </header>
+
+        <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-10 sm:px-6">
+          <div className="glass-panel rounded-2xl p-7 sm:p-9">
+            <p className="eyebrow">Welcome back</p>
+            <h1 className="mt-2.5 text-2xl font-medium tracking-[-0.03em] text-foreground sm:text-3xl">
+              Sign in to your workspace
+            </h1>
+            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+              Use the email activated after your payment. Both sign-in methods open the same account.
+            </p>
+
+            <div className="mt-7">
+              <SignInForm googleEnabled={googleEnabled} initialError={initialError} />
+            </div>
+
+            <div className="mt-7 flex items-start gap-2.5 rounded-lg border border-border bg-surface/70 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <p>
+                Accounts are created after payment confirmation. Need access or help signing in?{" "}
+                <Link href="/account-help" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
+                  Contact AC
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
 }
