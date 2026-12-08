@@ -2,97 +2,101 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * AC — Studio Obsidian Midnight + Indigo & Mint Design System
- * Clean light porcelain-slate (:root) & obsidian midnight default (.dark)
+ * AC — Simple Universe Design System
+ * Clean Observatory White (:root) & Simple Deep Universe default (.dark)
  */
 :root {
   color-scheme: light;
-  --background: #f8fafd;
-  --surface: #eef2f8;
-  --foreground: #0b1120;
+  --background: #f8fafc;
+  --surface: #f1f5f9;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #0b1120;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #0b1120;
-  --primary: #059669;
-  --primary-foreground: #f2fdf9;
-  --secondary: #e5ebf6;
-  --secondary-foreground: #0b1120;
-  --muted: #eaf0f8;
+  --popover-foreground: #0f172a;
+  --primary: #0284c7;
+  --primary-foreground: #f0f9ff;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
   --muted-foreground: #475569;
-  --accent: #e6edfa;
-  --accent-foreground: #0b1120;
+  --accent: #e2e8f0;
+  --accent-foreground: #0f172a;
   --destructive: #dc2626;
   --destructive-foreground: #fef2f2;
-  --border: rgba(11, 17, 32, 0.09);
-  --input: rgba(11, 17, 32, 0.14);
-  --ring: #059669;
+  --border: rgba(15, 23, 42, 0.09);
+  --input: rgba(15, 23, 42, 0.14);
+  --ring: #0284c7;
 
   --indigo: #4f46e5;
-  --indigo-soft: rgba(79, 70, 229, 0.08);
-  --mint: #059669;
-  --mint-soft: rgba(5, 150, 105, 0.09);
+  --indigo-soft: rgba(79, 70, 229, 0.09);
+  --mint: #0284c7;
+  --mint-soft: rgba(2, 132, 199, 0.09);
+  --violet: #7c3aed;
+  --violet-soft: rgba(124, 58, 237, 0.09);
 
-  --note-bg: rgba(79, 70, 229, 0.055);
-  --note-border: rgba(79, 70, 229, 0.18);
+  --note-bg: rgba(79, 70, 229, 0.06);
+  --note-border: rgba(79, 70, 229, 0.2);
   --note-accent: #4338ca;
-  --note-foreground: #1e293b;
+  --note-foreground: #1e1b4b;
 
-  --map-bg: rgba(5, 150, 105, 0.065);
-  --map-border: rgba(5, 150, 105, 0.2);
-  --map-accent: #047857;
+  --map-bg: rgba(2, 132, 199, 0.065);
+  --map-border: rgba(2, 132, 199, 0.22);
+  --map-accent: #0369a1;
 
-  --success-bg: rgba(5, 150, 105, 0.09);
-  --success-border: rgba(5, 150, 105, 0.26);
-  --success-foreground: #065f46;
+  --success-bg: rgba(2, 132, 199, 0.09);
+  --success-border: rgba(2, 132, 199, 0.24);
+  --success-foreground: #075985;
 
-  --grid-line: rgba(79, 70, 229, 0.055);
+  --grid-line: rgba(15, 23, 42, 0.05);
   --radius: 0.75rem;
 }
 
-/* Studio Obsidian Midnight Default (.dark) */
+/* Simple Deep Universe Default (.dark) */
 .dark {
   color-scheme: dark;
-  --background: #05070e;
-  --surface: #0a0e19;
-  --foreground: #f4f7ff;
-  --card: #0d1322;
-  --card-foreground: #f4f7ff;
-  --popover: #111829;
-  --popover-foreground: #f4f7ff;
-  --primary: #10b981;
-  --primary-foreground: #f2fdf9;
-  --secondary: #141c2f;
-  --secondary-foreground: #e2e8f8;
-  --muted: #111828;
-  --muted-foreground: #8d9bb8;
-  --accent: #172036;
-  --accent-foreground: #f4f7ff;
+  --background: #040712;
+  --surface: #0a1022;
+  --foreground: #f8fafc;
+  --card: #0d152b;
+  --card-foreground: #f8fafc;
+  --popover: #111b36;
+  --popover-foreground: #f8fafc;
+  --primary: #38bdf8;
+  --primary-foreground: #031525;
+  --secondary: #15203d;
+  --secondary-foreground: #e2e8f0;
+  --muted: #111a33;
+  --muted-foreground: #94a3b8;
+  --accent: #182547;
+  --accent-foreground: #f8fafc;
   --destructive: #f87171;
   --destructive-foreground: #1f0909;
-  --border: rgba(255, 255, 255, 0.085);
-  --input: rgba(255, 255, 255, 0.14);
-  --ring: #34d399;
+  --border: rgba(248, 250, 252, 0.09);
+  --input: rgba(248, 250, 252, 0.14);
+  --ring: #38bdf8;
 
   --indigo: #818cf8;
-  --indigo-soft: rgba(129, 140, 248, 0.1);
-  --mint: #34d399;
-  --mint-soft: rgba(52, 211, 153, 0.1);
+  --indigo-soft: rgba(129, 140, 248, 0.12);
+  --mint: #38bdf8;
+  --mint-soft: rgba(56, 189, 248, 0.12);
+  --violet: #c084fc;
+  --violet-soft: rgba(192, 132, 252, 0.12);
 
-  --note-bg: rgba(129, 140, 248, 0.065);
-  --note-border: rgba(129, 140, 248, 0.2);
+  --note-bg: rgba(129, 140, 248, 0.08);
+  --note-border: rgba(129, 140, 248, 0.22);
   --note-accent: #a5b4fc;
-  --note-foreground: #dce4f7;
+  --note-foreground: #e0e7ff;
 
-  --map-bg: rgba(52, 211, 153, 0.065);
-  --map-border: rgba(52, 211, 153, 0.2);
-  --map-accent: #6ee7b7;
+  --map-bg: rgba(56, 189, 248, 0.08);
+  --map-border: rgba(56, 189, 248, 0.22);
+  --map-accent: #7dd3fc;
 
-  --success-bg: rgba(52, 211, 153, 0.1);
-  --success-border: rgba(52, 211, 153, 0.26);
-  --success-foreground: #6ee7b7;
+  --success-bg: rgba(56, 189, 248, 0.1);
+  --success-border: rgba(56, 189, 248, 0.26);
+  --success-foreground: #7dd3fc;
 
-  --grid-line: rgba(255, 255, 255, 0.045);
+  --grid-line: rgba(248, 250, 252, 0.045);
 }
 
 @theme inline {
@@ -120,6 +124,8 @@
   --color-indigo-soft: var(--indigo-soft);
   --color-mint: var(--mint);
   --color-mint-soft: var(--mint-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
   --color-note-bg: var(--note-bg);
   --color-note-border: var(--note-border);
   --color-note-accent: var(--note-accent);
@@ -130,7 +136,7 @@
   --color-success-bg: var(--success-bg);
   --color-success-border: var(--success-border);
   --color-success-foreground: var(--success-foreground);
-  --font-sans: var(--font-geist-sans), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: var(--font-geist-sans), var(--font-myanmar), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --radius-sm: 0.45rem;
   --radius-md: 0.65rem;
@@ -221,16 +227,16 @@
     letter-spacing: 0.16em;
     color: var(--mint);
   }
-  /* Sculpted studio top spotlight */
+  /* Cosmic top spotlight */
   .spotlight-hero {
     background-image:
-      radial-gradient(56% 48% at 50% -6%, rgba(99, 102, 241, 0.16), transparent 72%),
-      radial-gradient(38% 36% at 72% 14%, rgba(52, 211, 153, 0.08), transparent 70%);
+      radial-gradient(56% 48% at 50% -6%, rgba(2, 132, 199, 0.12), transparent 72%),
+      radial-gradient(38% 36% at 72% 14%, rgba(79, 70, 229, 0.08), transparent 70%);
   }
   .dark .spotlight-hero {
     background-image:
-      radial-gradient(52% 48% at 50% -8%, rgba(99, 102, 241, 0.22), transparent 74%),
-      radial-gradient(36% 36% at 68% 12%, rgba(45, 212, 191, 0.11), transparent 72%);
+      radial-gradient(52% 48% at 50% -8%, rgba(56, 189, 248, 0.14), transparent 74%),
+      radial-gradient(36% 36% at 68% 12%, rgba(129, 140, 248, 0.11), transparent 72%);
   }
   /* Precision architectural grid masked softly to fade at edges */
   .masked-grid {
@@ -247,48 +253,103 @@
       linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
     background-size: 48px 48px;
   }
-  /* Specular obsidian glass panel (no position override so absolute cards work cleanly) */
+  /* Specular midnight glass panel (no position override so absolute cards work cleanly) */
   .glass-panel {
     background-color: color-mix(in srgb, var(--card) 92%, transparent);
     border: 1px solid var(--border);
     box-shadow:
       0 1px 2px rgba(15, 23, 42, 0.04),
-      0 14px 34px -20px rgba(79, 70, 229, 0.16);
+      0 14px 34px -20px rgba(2, 132, 199, 0.14);
   }
   .dark .glass-panel {
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 42%);
+    background-image: linear-gradient(180deg, rgba(224, 242, 254, 0.04) 0%, rgba(224, 242, 254, 0) 42%);
     background-color: color-mix(in srgb, var(--card) 82%, transparent);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.075),
-      0 20px 44px -24px rgba(0, 0, 0, 0.85);
+      inset 0 1px 0 rgba(224, 242, 254, 0.08),
+      0 20px 44px -24px rgba(2, 4, 12, 0.88);
+  }
+  /* Dimensional frosted midnight glass panels engineered for high legibility over 3D starfield */
+  .dimension-glass {
+    background-color: color-mix(in srgb, var(--card) 86%, transparent);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 16px 38px -22px rgba(2, 132, 199, 0.14);
+  }
+  .dark .dimension-glass {
+    background-image: linear-gradient(180deg, rgba(224, 242, 254, 0.05) 0%, rgba(224, 242, 254, 0) 48%);
+    background-color: color-mix(in srgb, var(--card) 74%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(224, 242, 254, 0.09),
+      0 22px 48px -26px rgba(2, 4, 12, 0.92);
+  }
+  .dimension-glass-strong {
+    background-color: color-mix(in srgb, var(--card) 93%, transparent);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow:
+      0 2px 6px rgba(15, 23, 42, 0.05),
+      0 20px 46px -22px rgba(2, 132, 199, 0.18);
+  }
+  .dark .dimension-glass-strong {
+    background-image: linear-gradient(180deg, rgba(224, 242, 254, 0.065) 0%, rgba(224, 242, 254, 0.01) 46%);
+    background-color: color-mix(in srgb, var(--card) 82%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(224, 242, 254, 0.11),
+      0 26px 56px -26px rgba(2, 4, 12, 0.95);
+  }
+  /* Dimensional sector accent top beams */
+  .accent-beam-mint {
+    background: linear-gradient(90deg, transparent 0%, rgba(2, 132, 199, 0.65) 50%, transparent 100%);
+  }
+  .dark .accent-beam-mint {
+    background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.78) 50%, transparent 100%);
+  }
+  .accent-beam-indigo {
+    background: linear-gradient(90deg, transparent 0%, rgba(79, 70, 229, 0.65) 50%, transparent 100%);
+  }
+  .dark .accent-beam-indigo {
+    background: linear-gradient(90deg, transparent 0%, rgba(129, 140, 248, 0.75) 50%, transparent 100%);
+  }
+  .accent-beam-violet {
+    background: linear-gradient(90deg, transparent 0%, rgba(124, 58, 237, 0.65) 50%, transparent 100%);
+  }
+  .dark .accent-beam-violet {
+    background: linear-gradient(90deg, transparent 0%, rgba(192, 132, 252, 0.75) 50%, transparent 100%);
+  }
+  .animate-scroll-cue {
+    animation: scroll-cue-float 2.2s ease-in-out infinite;
   }
   /* Faded horizontal hairline beam */
   .hairline-beam {
     height: 1px;
-    background: linear-gradient(90deg, transparent 0%, rgba(79, 70, 229, 0.22) 50%, transparent 100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(2, 132, 199, 0.24) 45%, rgba(79, 70, 229, 0.22) 55%, transparent 100%);
   }
   .dark .hairline-beam {
-    background: linear-gradient(90deg, transparent 0%, rgba(165, 180, 252, 0.24) 45%, rgba(94, 234, 212, 0.22) 55%, transparent 100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.28) 45%, rgba(129, 140, 248, 0.24) 55%, transparent 100%);
   }
-  /* Platinum top-lit metallic display text */
+  /* Starlight white top-lit metallic display text */
   .text-platinum {
     color: var(--foreground);
   }
   .dark .text-platinum {
-    background-image: linear-gradient(180deg, #ffffff 12%, #dbe4f6 76%, #9aa8c7 100%);
+    background-image: linear-gradient(180deg, #ffffff 12%, #f1f5f9 76%, #94a3b8 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
-  /* Refined silk indigo -> aqua -> mint accent text */
+  /* Simple Universe Sky Blue -> Nebula Indigo accent text */
   .text-gradient-brand {
-    background-image: linear-gradient(112deg, #4f46e5 0%, #0d9488 55%, #059669 100%);
+    background-image: linear-gradient(112deg, #0284c7 0%, #4f46e5 55%, #7c3aed 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
   .dark .text-gradient-brand {
-    background-image: linear-gradient(112deg, #a5b4fc 0%, #7dd3fc 52%, #5eead4 100%);
+    background-image: linear-gradient(112deg, #e0f2fe 0%, #38bdf8 50%, #a5b4fc 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -395,6 +456,18 @@
   100% {
     transform: translateY(680px);
     opacity: 0;
+  }
+}
+
+@keyframes scroll-cue-float {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translateY(5px);
+    opacity: 1;
   }
 }
 
