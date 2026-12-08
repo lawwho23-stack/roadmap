@@ -1,20 +1,28 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
+import { Noto_Sans_Myanmar } from "next/font/google";
 import { SmoothScrollProvider } from "@/components/motion/smooth-scroll";
 import "./globals.css";
 
+const notoMyanmar = Noto_Sans_Myanmar({
+  subsets: ["myanmar"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-myanmar",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: { default: "AC — Personal Agentic Coding Roadmap", template: "%s · AC" },
+  title: { default: "AC — Agentic Coding Roadmap · Open Learning Dimension", template: "%s · AC" },
   description:
-    "My personal Agentic Coding roadmap — every stage paired with real experience notes and the exact sources that taught each part.",
+    "Open-access 3D Agentic Coding learning roadmap — 3 structured levels, 13 curated free resources, personal engineering notes, and local progress tracking with zero sign-in.",
   robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#05070e" },
-    { media: "(prefers-color-scheme: light)", color: "#f8fafd" },
+    { media: "(prefers-color-scheme: dark)", color: "#040712" },
+    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -26,7 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`dark ${GeistSans.variable} ${GeistMono.variable}`}
+      className={`dark ${GeistSans.variable} ${GeistMono.variable} ${notoMyanmar.variable}`}
       suppressHydrationWarning
       data-scroll-behavior="smooth"
     >
