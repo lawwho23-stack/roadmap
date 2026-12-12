@@ -267,6 +267,7 @@ export const RIBBON_FRAG = /* glsl */ `
   uniform vec3 uMid;
   uniform vec3 uHigh;
   uniform vec3 uTop;
+  uniform float uHemWhite;
   varying vec2 vUv;
   varying float vEdge;
   varying float vFade;
@@ -286,7 +287,7 @@ export const RIBBON_FRAG = /* glsl */ `
     vec3 col = mix(uLow, uMid, smoothstep(0.1, 0.5, v));
     col = mix(col, uHigh, smoothstep(0.42, 0.88, v));
     col = mix(col, uTop, smoothstep(0.8, 1.0, v) * 0.7);
-    col = mix(col, vec3(0.85, 1.0, 0.95), (1.0 - smoothstep(0.0, 0.07, v)) * 0.35);
+    col = mix(col, vec3(0.85, 1.0, 0.95), (1.0 - smoothstep(0.0, 0.07, v)) * uHemWhite);
 
     float seg = smoothstep(0.25, 0.75, vnoise(rc(vUv.x, 6.0) + vec2(uTime * 0.03, vSeed * 3.0)));
     float line = exp(-pow((v - 0.05 - rays2 * 0.04) / 0.035, 2.0)) * (0.35 + 0.65 * rays2);
@@ -475,7 +476,6 @@ export const PLANET_FRAG = /* glsl */ `
   uniform vec3 uCoast;
   uniform vec3 uCrystalGround;
   uniform vec3 uCrystalGlow;
-  uniform vec3 uDawn;
   uniform vec3 uAtmo;
   uniform vec3 uPulseCol;
   uniform vec3 uPulseDir;
@@ -484,6 +484,7 @@ export const PLANET_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uNightLift;
   uniform vec3 uFocus;
+  uniform float uDim;
   varying vec3 vN;
   varying vec3 vNW;
   varying vec3 vWorld;
@@ -544,17 +545,15 @@ export const PLANET_FRAG = /* glsl */ `
     vec3 surf = mix(albedo, vec3(0.92, 0.96, 1.0), cloud);
     vec3 col = surf * (diff + uNightLift) + spec * vec3(0.85, 0.95, 1.0);
     col += emis * (0.25 + 0.75 * night) * (1.0 - cloud * 0.7);
-    float term = exp(-pow((ndl + 0.02) / 0.12, 2.0));
-    col += uDawn * term * (0.1 + 0.4 * w.z);
 
-    float fres = pow(1.0 - max(dot(NW, V), 0.0), 2.5);
-    col += uAtmo * fres * (0.15 + 0.85 * smoothstep(-0.35, 0.5, ndl));
+    float fres = pow(1.0 - max(dot(NW, V), 0.0), 4.0);
+    col += uAtmo * fres * (0.1 + 0.6 * smoothstep(-0.35, 0.5, ndl));
 
     float ang = acos(clamp(dot(n, uPulseDir), -1.0, 1.0));
     float ringR = (1.0 - uPulse) * 1.25;
     col += uPulseCol * (exp(-pow((ang - ringR) * 13.0, 2.0)) * 1.6 + exp(-ang * 5.0) * 0.45) * uPulse;
 
-    gl_FragColor = vec4(col, uFade);
+    gl_FragColor = vec4(col * uDim, uFade);
     ${OUTPUT}
   }
 `;
@@ -585,37 +584,6 @@ export const ATMO_FRAG = /* glsl */ `
     rim = pow(rim, 3.0);
     float lit = 0.3 + 0.7 * smoothstep(-0.45, 0.6, dot(normalize(vNW), uSunDir));
     gl_FragColor = vec4(uColor, clamp(rim * lit * uIntensity, 0.0, 1.0));
-    ${OUTPUT}
-  }
-`;
-
-/* Instanced crystal spires (L3). */
-export const CRYSTAL_VERT = /* glsl */ `
-  varying float vH;
-  varying vec3 vNW;
-  void main() {
-    vH = position.y;
-    mat4 m = modelMatrix * instanceMatrix;
-    vNW = normalize(mat3(m) * normal);
-    gl_Position = projectionMatrix * viewMatrix * m * vec4(position, 1.0);
-  }
-`;
-
-export const CRYSTAL_FRAG = /* glsl */ `
-  uniform vec3 uBase;
-  uniform vec3 uGlow;
-  uniform vec3 uTip;
-  uniform vec3 uSunDir;
-  uniform float uBoost;
-  uniform float uFade;
-  varying float vH;
-  varying vec3 vNW;
-  void main() {
-    vec3 col = mix(uBase, uGlow, smoothstep(0.0, 0.75, vH));
-    col = mix(col, uTip, smoothstep(0.72, 1.0, vH));
-    col *= 0.55 + 0.45 * max(dot(normalize(vNW), uSunDir), 0.0);
-    col += uGlow * 0.25 * uBoost * smoothstep(0.2, 1.0, vH);
-    gl_FragColor = vec4(col, uFade);
     ${OUTPUT}
   }
 `;

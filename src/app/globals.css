@@ -683,18 +683,6 @@
     color: var(--foreground);
   }
 
-  /* Sticky HUD: hairline + shadow fade in once stuck */
-  .hud-stuck-beam {
-    opacity: 0;
-    transition: opacity 0.3s var(--ease-out-quint);
-  }
-  [data-stuck="true"] .hud-stuck-beam {
-    opacity: 1;
-  }
-  [data-stuck="true"] {
-    box-shadow: 0 14px 30px -22px rgba(0, 4, 12, 0.55);
-  }
-
   /* Cursor glow (desktop) */
   .cursor-glow {
     position: fixed;
@@ -822,4 +810,64 @@ html[data-intro="pending"] [data-hero-intro] {
   html[data-intro="pending"] [data-hero-intro] {
     opacity: 1;
   }
+}
+
+/* ---------- Menu sheet (Radix Dialog) ---------- */
+.menu-sheet[data-state="open"] {
+  animation: sheet-in 0.38s var(--ease-out-quint);
+}
+.menu-sheet[data-state="closed"] {
+  animation: sheet-out 0.22s ease-in forwards;
+}
+.menu-overlay[data-state="open"] {
+  animation: fade-in 0.3s ease-out;
+}
+.menu-overlay[data-state="closed"] {
+  animation: fade-out 0.2s ease-in forwards;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(104%);
+    opacity: 0.6;
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateX(104%);
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- Accordion (step rows / notes): grid-rows 0fr → 1fr ---------- */
+.collapse-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.42s var(--ease-out-quint),
+    opacity 0.3s ease;
+}
+.collapse-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.collapse-grid > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Journey path */
+.journey-path {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
 }

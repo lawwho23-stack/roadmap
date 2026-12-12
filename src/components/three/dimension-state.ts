@@ -23,6 +23,11 @@ export type DimensionState = {
    * a UI timeline may additionally tween this 0→1. Defaults to 1 (no extra gating).
    */
   introProgress?: number;
+  /**
+   * Overview framing [0..1]: at ~1 the camera pulls back so the whole planet with all three
+   * biome zones is visible (e.g. the journey overview chapter). 0 = per-level chapter framing.
+   */
+  overviewFocus: number;
   /** Optional level-100% / all-complete celebration [0..1], decayed by the render loop (~2.5s). */
   celebrateIntensity?: number;
 };
@@ -36,6 +41,7 @@ export const dimensionState: DimensionState = {
   pointerY: 0,
   pulseIntensity: 0,
   pulseLevelIndex: 0,
+  overviewFocus: 0,
   introProgress: 1,
   celebrateIntensity: 0,
 };

@@ -343,43 +343,78 @@ export function buildShellParticles(count: number, radius: number, rng: () => nu
   return geo;
 }
 
-/** Instance matrices for crystal spires clustered around `center` (unit vector, planet space). */
-export function placeCrystals(
-  mesh: THREE.InstancedMesh,
-  center: THREE.Vector3,
-  radius: number,
-  rng: () => number,
-): void {
-  const up = new THREE.Vector3(0, 1, 0);
+export interface RingDef {
+  /** axis tilt away from the zone direction (+Z), radians, about X then Y */
+  tx: number;
+  ty: number;
+  /** inner radius and band width, in planet radii */
+  radius: number;
+  width: number;
+}
+
+/**
+ * L3 aurora rings: flowing ribbons orbiting the planet around the Aurora
+ * Crystal zone. Built in a local frame where the zone centre is +Z; each ring is
+ * a flat band whose axis leans a little away from +Z, so from the zone's side it
+ * reads as halos circling the planet, crossing in front of and behind it.
+ */
+export function buildRings(planetRadius: number, defs: RingDef[], segX: number, segY: number): THREE.BufferGeometry {
+  const vertsPer = (segX + 1) * (segY + 1);
+  const total = vertsPer * defs.length;
+  const position = new Float32Array(total * 3);
+  const uv = new Float32Array(total * 2);
+  const side = new Float32Array(total * 3);
+  const seed = new Float32Array(total);
+  const gain = new Float32Array(total);
+  const index: number[] = [];
+  const ax = new THREE.Vector3();
+  const bx = new THREE.Vector3();
+  const by = new THREE.Vector3();
   const dir = new THREE.Vector3();
-  const t1 = new THREE.Vector3();
-  const t2 = new THREE.Vector3();
-  const q = new THREE.Quaternion();
-  const qs = new THREE.Quaternion();
-  const s = new THREE.Vector3();
-  const m = new THREE.Matrix4();
-  const p = new THREE.Vector3();
-  t1.set(0, 1, 0);
-  if (Math.abs(center.y) > 0.9) t1.set(1, 0, 0);
-  t1.cross(center).normalize();
-  t2.copy(center).cross(t1).normalize();
-  for (let i = 0; i < mesh.count; i++) {
-    const ang = rng() * Math.PI * 2;
-    const rad = Math.sqrt(rng()) * 0.42;
-    dir
-      .copy(center)
-      .addScaledVector(t1, Math.cos(ang) * rad)
-      .addScaledVector(t2, Math.sin(ang) * rad)
-      .normalize();
-    p.copy(dir).multiplyScalar(radius * 0.995);
-    q.setFromUnitVectors(up, dir);
-    qs.setFromAxisAngle(up, rng() * Math.PI);
-    q.multiply(qs);
-    const h = radius * (0.03 + Math.pow(rng(), 2) * 0.09);
-    const w = radius * (0.012 + rng() * 0.012);
-    s.set(w, h, w);
-    m.compose(p, q, s);
-    mesh.setMatrixAt(i, m);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
+  const euler = new THREE.Euler();
+  defs.forEach((def, r) => {
+    euler.set(def.tx, def.ty, 0);
+    ax.set(0, 0, 1).applyEuler(euler);
+    bx.set(1, 0, 0).applyEuler(euler);
+    by.crossVectors(ax, bx);
+    const base = r * vertsPer;
+    for (let i = 0; i <= segX; i++) {
+      const u = i / segX;
+      const a = u * Math.PI * 2;
+      dir.copy(bx).multiplyScalar(Math.cos(a)).addScaledVector(by, Math.sin(a));
+      const g = 0.45 + 0.55 * (0.5 + 0.5 * Math.cos(a * 2 + r * 1.9));
+      for (let j = 0; j <= segY; j++) {
+        const v = j / segY;
+        const k = base + i * (segY + 1) + j;
+        const rr = planetRadius * (def.radius + v * def.width);
+        position[k * 3] = dir.x * rr;
+        position[k * 3 + 1] = dir.y * rr;
+        position[k * 3 + 2] = dir.z * rr;
+        uv[k * 2] = u;
+        uv[k * 2 + 1] = v;
+        // folds ripple the band out of its plane
+        side[k * 3] = ax.x * planetRadius * 0.01;
+        side[k * 3 + 1] = ax.y * planetRadius * 0.01;
+        side[k * 3 + 2] = ax.z * planetRadius * 0.01;
+        seed[k] = 2.1 + r * 3.3;
+        gain[k] = g * (1 - r * 0.12);
+      }
+    }
+    for (let i = 0; i < segX; i++) {
+      for (let j = 0; j < segY; j++) {
+        const a = base + i * (segY + 1) + j;
+        const b = a + segY + 1;
+        index.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(position, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute("aSide", new THREE.BufferAttribute(side, 3));
+  geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+  geo.setAttribute("aGain", new THREE.BufferAttribute(gain, 1));
+  geo.setIndex(index);
+  geo.computeBoundingSphere();
+  return geo;
 }

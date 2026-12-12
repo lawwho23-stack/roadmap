@@ -1,26 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  ArrowDown,
-  ChevronDown,
-  Compass,
-  Library,
-  Map,
-  RotateCcw,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  Star,
-} from "lucide-react";
+import { ArrowDown, ChevronDown, Compass, Library, Send, ShieldCheck, Sparkles, Star } from "lucide-react";
 
-function GitHubIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
-      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
-    </svg>
-  );
-}
 import { ALL_STEPS, ROADMAP_LEVELS } from "@/data/roadmap";
 import { useLanguage } from "@/hooks/use-language";
 import { useLearningProgress } from "@/hooks/use-learning-progress";
@@ -35,8 +17,9 @@ import {
   useGSAP,
 } from "@/components/motion/gsap-register";
 import { CursorGlow, flashClass, useMagnetic, useTilt } from "@/components/motion/interactions";
+import { GitHubIcon, SiteHeader, type ActiveSection } from "@/components/landing/site-header";
+import { JourneyOverview } from "@/components/landing/journey-overview";
 import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { LevelSection } from "@/components/landing/level-section";
 import { ResourceExplorer } from "@/components/landing/resource-explorer";
@@ -157,12 +140,11 @@ export function DimensionExperience() {
   const warpScanRef = useRef<HTMLDivElement>(null);
   const warpVeilRef = useRef<HTMLDivElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
-  const hudRef = useRef<HTMLDivElement>(null);
   const progressChipRef = useRef<HTMLButtonElement>(null);
   const introPendingRef = useRef<boolean | null>(null);
 
   const [activeLevelIndex, setActiveLevelIndex] = useState(0);
-  const [activeSection, setActiveSection] = useState<"roadmap" | "resources">("roadmap");
+  const [activeSection, setActiveSection] = useState<ActiveSection>("hero");
   const { lang, setLang, t } = useLanguage();
 
   const navLevelLabels = [t.nav.level01, t.nav.level02, t.nav.level03] as const;
@@ -193,8 +175,6 @@ export function DimensionExperience() {
     },
     [toggleComplete],
   );
-
-  useMagnetic(progressChipRef, { strength: 0.2, maxShift: 6 });
 
   // All 13 complete → the header chip glows in dawn pink for 4s (never on initial load)
   const prevCompletedRef = useRef<number | null>(null);
@@ -346,16 +326,16 @@ export function DimensionExperience() {
         });
       }
 
-      // Sticky HUD: flag when stuck under the header (fades in the bottom hairline + shadow)
-      if (realmSectionRef.current && hudRef.current) {
-        const hud = hudRef.current;
+      // Journey overview active-section tracking (hero above it)
+      const journeyEl = document.getElementById("journey");
+      if (journeyEl) {
         ScrollTrigger.create({
-          trigger: realmSectionRef.current,
-          start: "top 65px",
-          end: "bottom 65px",
-          onToggle: self => {
-            hud.dataset.stuck = String(self.isActive);
-          },
+          trigger: journeyEl,
+          start: "top 45%",
+          end: "bottom 45%",
+          onEnter: () => setActiveSection("journey"),
+          onEnterBack: () => setActiveSection("journey"),
+          onLeaveBack: () => setActiveSection("hero"),
         });
       }
 
@@ -370,12 +350,12 @@ export function DimensionExperience() {
           onEnter: () => {
             dimensionState.activeLevelIndex = idx;
             setActiveLevelIndex(idx);
-            setActiveSection("roadmap");
+            setActiveSection(`level-${idx}` as ActiveSection);
           },
           onEnterBack: () => {
             dimensionState.activeLevelIndex = idx;
             setActiveLevelIndex(idx);
-            setActiveSection("roadmap");
+            setActiveSection(`level-${idx}` as ActiveSection);
           },
         });
       });
@@ -552,137 +532,17 @@ export function DimensionExperience() {
       />
       <CursorGlow />
 
-      {/* Floating Glass Header */}
-      <header data-hero-intro data-intro-header className="sticky top-0 z-30 border-b border-border/80 bg-background/70 backdrop-blur-xl">
-        <div className="page-container flex h-16 items-center justify-between gap-2 sm:gap-4">
-          <Logo href="#portal-hero" />
-
-          <nav
-            aria-label="Roadmap navigation"
-            className="hidden items-center gap-6 text-[13px] font-medium text-muted-foreground md:flex"
-          >
-            {ROADMAP_LEVELS.map((level, index) => {
-              const isActive = activeSection === "roadmap" && activeLevelIndex === index;
-              return (
-                <a
-                  key={level.id}
-                  href={`#${level.id}`}
-                  onClick={e => {
-                    e.preventDefault();
-                    scrollToElement(level.id);
-                  }}
-                  className={cn(
-                    "relative py-1 transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-center after:scale-x-0 after:bg-[image:var(--aurora-gradient)] after:transition-transform after:duration-300 hover:text-foreground hover:after:scale-x-100",
-                    isActive && "text-foreground after:scale-x-100",
-                  )}
-                >
-                  {navLevelLabels[index] ?? `${t.level.levelPrefix} ${level.code}`}
-                </a>
-              );
-            })}
-            <a
-              href="#resource-explorer"
-              onClick={e => {
-                e.preventDefault();
-                scrollToElement("resource-explorer");
-              }}
-              className={cn(
-                "relative py-1 transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-center after:scale-x-0 after:bg-[image:var(--aurora-gradient)] after:transition-transform after:duration-300 hover:text-foreground hover:after:scale-x-100",
-                activeSection === "resources" && "text-foreground after:scale-x-100",
-              )}
-            >
-              {t.nav.allResources}
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            <button
-              ref={progressChipRef}
-              type="button"
-              onClick={() => scrollToElement("dimension-realm")}
-              aria-label={`Learning progress: ${overall.completed} of ${overall.total} steps completed`}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border border-border bg-card/75 px-3 py-1.5 font-mono text-[11px] font-medium text-foreground shadow-xs backdrop-blur-md transition-[border-color,box-shadow] duration-200 hover:border-[color-mix(in_srgb,var(--mint)_45%,transparent)]",
-                overall.completed === overall.total && overall.total > 0 && "border-[color-mix(in_srgb,var(--dawn)_40%,transparent)]",
-              )}
-            >
-              <span
-                data-magnetic-inner
-                className={cn(
-                  "breathe-dot size-1.5 rounded-full bg-mint shadow-[0_0_8px_var(--mint)]",
-                  overall.completed === overall.total && overall.total > 0 && "bg-dawn shadow-[0_0_8px_var(--dawn)]",
-                )}
-                aria-hidden="true"
-              />
-              <span>
-                {overall.completed} / {overall.total} {t.nav.stepsLabel}
-              </span>
-            </button>
-
-            <a
-              href={t.footer.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t.footer.starOnGithub}
-              className="group hidden items-center gap-1.5 rounded-full border border-border bg-card/75 px-3 py-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-xs backdrop-blur-md transition-colors hover:border-[color-mix(in_srgb,var(--aurora-2)_45%,transparent)] hover:text-foreground sm:inline-flex"
-            >
-              <GitHubIcon className="size-3.5 text-foreground" />
-              <Star
-                className="size-3 text-dawn transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12 group-hover:fill-[var(--dawn)]"
-                aria-hidden="true"
-              />
-              <span>{t.footer.githubShort}</span>
-            </a>
-
-            <a
-              href={t.footer.contactUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${t.footer.contactLabel} ${t.footer.contactHandle}`}
-              className="hidden items-center gap-1.5 rounded-full border border-border bg-card/75 px-3 py-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-xs backdrop-blur-md transition-colors hover:border-[color-mix(in_srgb,var(--aurora-2)_45%,transparent)] hover:text-foreground md:inline-flex"
-            >
-              <Send className="size-3 text-mint" aria-hidden="true" />
-              <span>{t.footer.contactHandle}</span>
-            </a>
-
-            <div
-              role="group"
-              aria-label="Switch language"
-              className="inline-flex items-center rounded-full border border-border bg-card/75 p-0.5 shadow-xs backdrop-blur-md"
-            >
-              <button
-                type="button"
-                onClick={() => setLang("en")}
-                aria-pressed={lang === "en"}
-                className={cn(
-                  "rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
-                  lang === "en"
-                    ? "bg-mint-soft text-foreground shadow-[0_0_14px_-6px_var(--mint)]"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang("my")}
-                aria-pressed={lang === "my"}
-                className={cn(
-                  "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
-                  lang === "my"
-                    ? "bg-mint-soft text-foreground shadow-[0_0_14px_-6px_var(--mint)]"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                မြန်မာ
-              </button>
-            </div>
-
-            <ThemeToggle />
-          </div>
-        </div>
-        <div className="hairline-beam" aria-hidden="true" />
-      </header>
+      <SiteHeader
+        lang={lang}
+        setLang={setLang}
+        t={t}
+        overall={overall}
+        levelStats={levelStats}
+        activeSection={activeSection}
+        onNavigate={scrollToElement}
+        onReset={resetProgress}
+        chipRef={progressChipRef}
+      />
 
       <main className="relative z-10">
         {/* ============================================================
@@ -747,7 +607,7 @@ export function DimensionExperience() {
                   <Button
                     type="button"
                     size="lg"
-                    onClick={() => scrollToElement("dimension-realm")}
+                    onClick={() => scrollToElement("journey")}
                     className="cta-aurora rounded-full px-6"
                   >
                     <Compass data-magnetic-inner className="size-4" aria-hidden="true" />
@@ -942,143 +802,18 @@ export function DimensionExperience() {
           id="dimension-realm"
           className="relative scroll-mt-20 pb-24"
         >
-          {/* Sticky Dimensional HUD Bar */}
-          <div
-            ref={hudRef}
-            data-stuck="false"
-            className="sticky top-16 z-20 border-y border-border/80 bg-background/78 backdrop-blur-xl transition-shadow duration-300"
-          >
-            <div className="page-container flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
-              {/* Level Quick-Jump Tabs */}
-              <div
-                className="flex flex-wrap items-center gap-1.5"
-                role="navigation"
-                aria-label="Jump to curriculum level"
-              >
-                {ROADMAP_LEVELS.map((level, index) => {
-                  const stats = levelStats[level.id] ?? {
-                    completed: 0,
-                    total: level.steps.length,
-                    percent: 0,
-                  };
-                  const isActive = activeSection === "roadmap" && activeLevelIndex === index;
-
-                  return (
-                    <button
-                      key={level.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveLevelIndex(index);
-                        setActiveSection("roadmap");
-                        scrollToElement(level.id);
-                      }}
-                      className={cn(
-                        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[11px] font-medium transition-[border-color,background-color,box-shadow,color] duration-200",
-                        isActive
-                          ? "pill-active text-foreground"
-                          : "border-border bg-card/55 text-muted-foreground hover:border-[color-mix(in_srgb,var(--mint)_45%,transparent)] hover:text-foreground",
-                      )}
-                    >
-                      <span>{t.hud.levelShort[index] ?? `${t.level.levelPrefix} ${level.code}`}</span>
-                      <span
-                        className={cn(
-                          "rounded-full px-1.5 py-0.5 text-[10px]",
-                          stats.completed === stats.total && stats.total > 0
-                            ? "bg-success-bg text-success-foreground"
-                            : "bg-background/70 text-muted-foreground",
-                        )}
-                      >
-                        {stats.completed}/{stats.total}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Right Cluster: View Toggle + Overall Progress + Reset */}
-              <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
-                {/* View Mode Quick-Jump Toggle */}
-                <div
-                  className="inline-flex items-center rounded-full border border-border bg-card/65 p-0.5"
-                  role="group"
-                  aria-label="Section view jump"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSection("roadmap");
-                      scrollToElement(ROADMAP_LEVELS[activeLevelIndex]?.id ?? "level-01-foundations");
-                    }}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-medium transition-colors",
-                      activeSection === "roadmap"
-                        ? "bg-secondary text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Map className="size-3" aria-hidden="true" />
-                    {t.hud.roadmapPath}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSection("resources");
-                      scrollToElement("resource-explorer");
-                    }}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-medium transition-colors",
-                      activeSection === "resources"
-                        ? "bg-secondary text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Library className="size-3" aria-hidden="true" />
-                    {t.hud.allResources}
-                  </button>
-                </div>
-
-                {/* Overall Progress Bar + Reset */}
-                <div className="flex items-center gap-2.5">
-                  <div className="min-w-[155px]">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
-                      <span className="font-semibold text-foreground">
-                        {overall.percent}% {t.hud.completeLabel}
-                      </span>
-                      <span>
-                        {overall.completed} / {overall.total} {t.hud.stepsWord}
-                      </span>
-                    </div>
-                    <div className="progress-track mt-1 h-1 w-full overflow-hidden rounded-full">
-                      <div
-                        className={cn(
-                          "progress-aurora h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(.22,1,.36,1)]",
-                          overall.percent === 0 && "progress-static",
-                        )}
-                        style={{ width: `${overall.percent}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {overall.completed > 0 && (
-                    <button
-                      type="button"
-                      onClick={resetProgress}
-                      aria-label="Reset local learning progress"
-                      title={t.hud.reset}
-                      className="inline-flex items-center gap-1 rounded-full border border-border bg-card/60 px-2.5 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
-                    >
-                      <RotateCcw className="size-3" aria-hidden="true" />
-                      {t.hud.reset}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="hud-stuck-beam hairline-beam absolute inset-x-0 -bottom-px" aria-hidden="true" />
-          </div>
-
           {/* Curriculum Levels + All Resources Explorer */}
-          <div className="page-container mt-12 space-y-20">
+          <div className="page-container space-y-16 sm:space-y-20">
+            <JourneyOverview
+              t={t}
+              lang={lang}
+              overall={overall}
+              levelStats={levelStats}
+              activeLevelIndex={activeSection.startsWith("level-") ? activeLevelIndex : null}
+              onNavigate={scrollToElement}
+              onReset={resetProgress}
+            />
+
             {ROADMAP_LEVELS.map((level, levelIndex) => (
               <LevelSection
                 key={level.id}
@@ -1094,7 +829,7 @@ export function DimensionExperience() {
                 bookmarkedSet={bookmarkedSet}
                 lang={lang}
                 t={t}
-                isActive={activeSection === "roadmap" && activeLevelIndex === levelIndex}
+                isActive={activeSection === `level-${levelIndex}`}
                 hydrated={hydrated}
                 onToggleComplete={handleToggleComplete}
                 onToggleBookmark={toggleBookmark}
@@ -1174,6 +909,16 @@ export function DimensionExperience() {
               className="transition-colors hover:text-foreground"
             >
               {t.footer.backToPortal}
+            </a>
+            <a
+              href="#journey"
+              onClick={e => {
+                e.preventDefault();
+                scrollToElement("journey");
+              }}
+              className="transition-colors hover:text-foreground"
+            >
+              {t.nav.journey}
             </a>
             {ROADMAP_LEVELS.map((level, index) => (
               <a

@@ -19,6 +19,9 @@ export type UiCopy = {
     allResources: string;
     stepsLabel: string;
     contact: string;
+    journey: string;
+    resources: string;
+    levelShort: [string, string, string];
   };
   hero: {
     eyebrow: string;
@@ -90,9 +93,39 @@ export type UiCopy = {
     completed: string;
     showingCount: (shown: number, total: number) => string;
     clearFilters: string;
+    clearSearch: string;
     emptyTitle: string;
     emptyDescription: string;
     levelStepTag: (levelCode: string, stepCode: string) => string;
+  };
+  menu: {
+    open: string;
+    close: string;
+    title: string;
+    description: string;
+    navHeading: string;
+    progressHeading: string;
+    linksHeading: string;
+  };
+  journey: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    zones: [string, string, string];
+    stepsCount: (count: number) => string;
+    openChapter: string;
+  };
+  chapter: {
+    label: string;
+    zoneLabel: string;
+    notesToggle: string;
+    stepsHeading: string;
+    progressLabel: string;
+  };
+  stepRow: {
+    showDetails: (title: string) => string;
+    saveStep: (title: string) => string;
+    removeSaved: (title: string) => string;
   };
   footer: {
     tagline: string;
@@ -116,6 +149,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
       allResources: "All Resources",
       stepsLabel: "steps",
       contact: "Contact",
+      journey: "Journey",
+      resources: "Resources",
+      levelShort: ["L1", "L2", "L3"],
     },
     hero: {
       eyebrow: "Agentic Coding Roadmap · Free & Open",
@@ -198,9 +234,39 @@ export const UI_COPY: Record<Language, UiCopy> = {
       completed: "Completed",
       showingCount: (shown, total) => `Showing ${shown} of ${total} resources`,
       clearFilters: "Clear filters",
+      clearSearch: "Clear search query",
       emptyTitle: "No resources match your filters",
       emptyDescription: "Try clearing your search query or switching filter pills.",
       levelStepTag: (levelCode, stepCode) => `Level ${levelCode} · Step ${stepCode}`,
+    },
+    menu: {
+      open: "Open menu",
+      close: "Close menu",
+      title: "Menu",
+      description: "Navigate the roadmap, check your progress, and find contact links.",
+      navHeading: "Navigate",
+      progressHeading: "Your progress",
+      linksHeading: "Links",
+    },
+    journey: {
+      eyebrow: "Journey · 3 chapters",
+      title: "Your journey",
+      subtitle: "Three chapters, thirteen steps. Pick a chapter to dive in — your progress is saved on this device.",
+      zones: ["Glacier", "Ocean & Boreal", "Aurora Crystal"],
+      stepsCount: count => `${count} steps`,
+      openChapter: "Open chapter",
+    },
+    chapter: {
+      label: "Chapter",
+      zoneLabel: "zone",
+      notesToggle: "Author's notes",
+      stepsHeading: "Steps in this chapter",
+      progressLabel: "Chapter progress",
+    },
+    stepRow: {
+      showDetails: title => `Show details for ${title}`,
+      saveStep: title => `Save ${title}`,
+      removeSaved: title => `Remove ${title} from saved`,
     },
     footer: {
       tagline: "AC · Agentic Coding Roadmap · Open Learning Dimension",
@@ -262,6 +328,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
       allResources: "ရင်းမြစ်အားလုံး",
       stepsLabel: "အဆင့်",
       contact: "ဆက်သွယ်ရန်",
+      journey: "ခရီးစဉ်",
+      resources: "ရင်းမြစ်များ",
+      levelShort: ["အဆင့် ၁", "အဆင့် ၂", "အဆင့် ၃"],
     },
     hero: {
       eyebrow: "Agentic Coding လမ်းညွှန် · အခမဲ့နှင့် ပွင့်လင်းသင်ယူမှု",
@@ -344,9 +413,39 @@ export const UI_COPY: Record<Language, UiCopy> = {
       completed: "ပြီးစီးပြီး",
       showingCount: (shown, total) => `စုစုပေါင်း ${total} ခုထဲမှ ${shown} ခု ပြသနေသည်`,
       clearFilters: "စစ်ထုတ်မှု ရှင်းမယ်",
+      clearSearch: "ရှာဖွေမှု ရှင်းမယ်",
       emptyTitle: "ကိုက်ညီသော ရင်းမြစ် မတွေ့ပါ",
       emptyDescription: "ရှာဖွေမှုစာသားကို ပြောင်းကြည့်ပါ သို့မဟုတ် filter များကို ရှင်းလင်းပါ။",
       levelStepTag: (levelCode, stepCode) => `အဆင့် ${levelCode} · အဆင့်ခွဲ ${stepCode}`,
+    },
+    menu: {
+      open: "မီနူး ဖွင့်မယ်",
+      close: "မီနူး ပိတ်မယ်",
+      title: "မီနူး",
+      description: "လမ်းညွှန်ကို သွားလာရန်၊ တိုးတက်မှုကို ကြည့်ရန်နှင့် ဆက်သွယ်ရန် link များ။",
+      navHeading: "သွားရန်",
+      progressHeading: "သင့်တိုးတက်မှု",
+      linksHeading: "Link များ",
+    },
+    journey: {
+      eyebrow: "ခရီးစဉ် · အခန်း ၃ ခန်း",
+      title: "သင့်ရဲ့ သင်ယူမှုခရီး",
+      subtitle: "အခန်း ၃ ခန်း၊ အဆင့် ၁၃ ဆင့်။ စတင်လိုသော အခန်းကို ရွေးပါ — သင့်တိုးတက်မှုကို ဒီစက်ထဲမှာပဲ သိမ်းထားပါတယ်။",
+      zones: ["ရေခဲမြစ် · Glacier", "သမုဒ္ဒရာနှင့် တောအုပ် · Ocean & Boreal", "Aurora Crystal"],
+      stepsCount: count => `အဆင့် ${count} ဆင့်`,
+      openChapter: "အခန်းသို့ သွားမယ်",
+    },
+    chapter: {
+      label: "အခန်း",
+      zoneLabel: "ဇုန်",
+      notesToggle: "စာရေးသူ၏ မှတ်စုများ",
+      stepsHeading: "ဒီအခန်းရှိ အဆင့်များ",
+      progressLabel: "အခန်း တိုးတက်မှု",
+    },
+    stepRow: {
+      showDetails: title => `${title} အသေးစိတ် ကြည့်မယ်`,
+      saveStep: title => `${title} ကို သိမ်းမယ်`,
+      removeSaved: title => `${title} ကို သိမ်းထားမှုမှ ဖယ်မယ်`,
     },
     footer: {
       tagline: "AC · Agentic Coding လမ်းညွှန် · အခမဲ့ သင်ယူမှုကမ္ဘာ",

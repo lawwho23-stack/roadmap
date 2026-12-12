@@ -179,7 +179,7 @@ export function ResourceExplorer({
       ref={sectionRef}
       id="resource-explorer"
       aria-labelledby="resource-explorer-title"
-      className="scroll-mt-36 space-y-6"
+      className="scroll-mt-20 space-y-5"
     >
       {/* Header + Search + Filters Panel */}
       <div className="dimension-glass-strong relative overflow-hidden rounded-3xl p-6 sm:p-8">
@@ -243,7 +243,7 @@ export function ResourceExplorer({
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label={t.explorer.clearFilters}
+              aria-label={t.explorer.clearSearch}
               className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
             >
               <X className="size-4" aria-hidden="true" />
@@ -348,7 +348,7 @@ export function ResourceExplorer({
           </Button>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filteredSteps.map(step => (
             <ExplorerCard
               key={step.resource.id}
@@ -400,7 +400,7 @@ function ExplorerCard({
     <article
       ref={cardRef}
       className={cn(
-        "explorer-card dimension-glass glass-hover group relative flex flex-col justify-between rounded-2xl p-5",
+        "explorer-card dimension-glass glass-hover group relative flex flex-col justify-between rounded-2xl p-4",
         completed && "border-mint/30 ring-1 ring-mint/15",
       )}
     >
@@ -428,7 +428,7 @@ function ExplorerCard({
         </div>
 
         {/* Title & Source */}
-        <h3 className="mt-3 text-base font-medium leading-snug tracking-[-0.02em] text-foreground">
+        <h3 className="mt-2.5 text-[15px] font-medium leading-snug tracking-[-0.02em] text-foreground">
           <a
             href={resource.url}
             target="_blank"
@@ -444,7 +444,7 @@ function ExplorerCard({
         {/* Learned part */}
         <p
           className={cn(
-            "mt-3 text-[13px] leading-relaxed text-muted-foreground",
+            "mt-2 line-clamp-3 text-[13px] leading-relaxed text-muted-foreground",
             lang === "my" && "leading-[1.75]",
           )}
         >
@@ -452,8 +452,8 @@ function ExplorerCard({
         </p>
 
         {/* Tags */}
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {resource.tags.slice(0, 4).map(tag => (
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {resource.tags.slice(0, 3).map(tag => (
             <span
               key={tag}
               className="rounded-md border border-border/80 bg-background/45 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
@@ -465,7 +465,7 @@ function ExplorerCard({
       </div>
 
       {/* Card Footer Actions */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3.5">
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
         <div className="flex items-center gap-1.5">
           <button
             type="button"

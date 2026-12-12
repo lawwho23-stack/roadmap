@@ -10,7 +10,7 @@ import {
   buildStars,
   createRng,
   mergeTerrain,
-  placeCrystals,
+  buildRings,
   type RibbonDef,
 } from "./aurora-geometry";
 import {
@@ -18,8 +18,6 @@ import {
   ATMO_VERT,
   BIOME_FRAG,
   BIOME_VERT,
-  CRYSTAL_FRAG,
-  CRYSTAL_VERT,
   MOTE_FRAG,
   MOTE_VERT,
   PLANET_FRAG,
@@ -60,9 +58,20 @@ const HERO_POS = new THREE.Vector3(0, 1.6, 12);
 const HERO_PITCH = Math.atan2(5.4, 52);
 const END_POS = new THREE.Vector3(0, 34, -20);
 const END_PITCH = -28 * DEG;
-const LEVEL_LON = [0, 2.1, 4.2] as const;
+/** Biome longitudes: 63° apart so the overview can show all three at once (L2 in the middle). */
+const LEVEL_LON = [0, 1.1, 2.2] as const;
+/** Lat offsets from the camera-facing latitude: Glacier north, Ocean mid, Aurora Crystal south. */
+const LEVEL_LAT = [0.42, 0, -0.36] as const;
 const FROZEN_TIME = 18.5;
 const UP = new THREE.Vector3(0, 1, 0);
+const FWD = new THREE.Vector3(0, 0, 1);
+
+interface Frame {
+  nx: number;
+  ny: number;
+  d: number;
+  dim: number;
+}
 
 /** Colour uniforms lerped between the "Aurora Night" and "Arctic Day" themes. */
 const THEME_COLORS = {
@@ -91,12 +100,13 @@ const THEME_COLORS = {
   ice2: ["#A9CFDD", "#F4FBFF"],
   iceCrack: ["#5FC8E8", "#7FB4D0"],
   ocean: ["#06324A", "#7CC4E0"],
-  forest: ["#0C2A24", "#3F7A5E"],
+  forest: ["#13493A", "#3F7A5E"],
   coast: ["#6FE3FF", "#0891B2"],
   crystalGround: ["#1A1236", "#9C8FD6"],
   crystalGlow: ["#A99BFF", "#6D5DF0"],
-  crystalTip: ["#FF9EC4", "#BE3A6E"],
-  dawn: ["#FF9EC4", "#F3A6C4"],
+  ringLow: ["#A99BFF", "#4F35C9"],
+  ringMid: ["#8B8CFF", "#5B45D6"],
+  ringHigh: ["#6FE3FF", "#0E7490"],
   atmo: ["#6FE3FF", "#8FD3F0"],
 } as const satisfies Record<string, Pair>;
 
@@ -143,6 +153,7 @@ const THEME_SCALARS = {
   centerDim: [0.5, 0.3],
   exposure: [1.0, 0.98],
   ovalIntensity: [1.0, 0.55],
+  ringIntensity: [2.8, 2.0],
   biomeOpacity: [0.85, 0.5],
 } as const satisfies Record<string, readonly [number, number]>;
 
@@ -215,6 +226,7 @@ export class DimensionScene {
   private blendingDark: boolean | null = null;
   private smoothWarp = 0;
   private smoothRealm = 0;
+  private planetDim = 1;
   private smoothPX = 0;
   private smoothPY = 0;
   private levelW = new THREE.Vector3(1, 0, 0);
@@ -252,8 +264,8 @@ export class DimensionScene {
   private readonly planetSpin = new THREE.Group();
   private readonly planetU: Uniforms;
   private readonly atmoU: Uniforms;
-  private readonly crystals: THREE.InstancedMesh;
-  private readonly crystalU: Uniforms;
+  private readonly rings: THREE.Mesh;
+  private readonly ringU: Uniforms;
   private readonly oval: THREE.Mesh;
   private readonly ovalU: Uniforms;
   private readonly biomeU: Uniforms;
@@ -267,6 +279,14 @@ export class DimensionScene {
   private readonly endQuat = new THREE.Quaternion();
   private readonly sunDir = new THREE.Vector3();
   private readonly biomeDirs = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  private tanH = Math.tan(24 * DEG);
+  private readonly frames: Record<"arrival" | "chapter" | "overview", Frame> = {
+    arrival: { nx: 0, ny: 0, d: 34, dim: 1 },
+    chapter: { nx: 0, ny: 0, d: 34, dim: 1 },
+    overview: { nx: 0, ny: 0, d: 34, dim: 1 },
+  };
+  private smoothOverview = 0;
+  private smoothSettle = 0;
 
   // scratch (zero allocations in the loop)
   private readonly euler = new THREE.Euler(0, 0, 0, "YXZ");
@@ -454,6 +474,7 @@ export class DimensionScene {
       uSpread: { value: 0 },
       uIntensity: { value: 1 },
       uCenterDim: { value: 0.5 },
+      uHemWhite: { value: 0.35 },
       uCenterWidth: { value: 0.24 },
       uResolution: { value: resolution },
       uLow: { value: this.col.auroraLow },
@@ -520,7 +541,6 @@ export class DimensionScene {
       uCoast: { value: this.col.coast },
       uCrystalGround: { value: this.col.crystalGround },
       uCrystalGlow: { value: this.col.crystalGlow },
-      uDawn: { value: this.col.dawn },
       uAtmo: { value: this.col.atmo },
       uPulseCol: { value: new THREE.Color() },
       uPulseDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -529,6 +549,7 @@ export class DimensionScene {
       uTime: { value: 0 },
       uNightLift: { value: 0.03 },
       uFocus: { value: this.levelW },
+      uDim: { value: 1 },
     };
     const planet = new THREE.Mesh(
       new THREE.SphereGeometry(PLANET_RADIUS, lo ? 64 : 112, lo ? 48 : 80),
@@ -542,30 +563,6 @@ export class DimensionScene {
     );
     planet.renderOrder = 10;
     this.planetSpin.add(planet);
-
-    this.crystalU = {
-      uBase: { value: this.col.crystalGround },
-      uGlow: { value: this.col.crystalGlow },
-      uTip: { value: this.col.crystalTip },
-      uSunDir: { value: this.sunDir },
-      uBoost: { value: 0 },
-      uFade: { value: 0 },
-    };
-    const crystalGeo = new THREE.ConeGeometry(1, 1, 5, 1);
-    crystalGeo.translate(0, 0.5, 0);
-    this.crystals = new THREE.InstancedMesh(
-      crystalGeo,
-      new THREE.ShaderMaterial({
-        vertexShader: CRYSTAL_VERT,
-        fragmentShader: CRYSTAL_FRAG,
-        uniforms: this.crystalU,
-        transparent: true,
-      }),
-      lo ? 30 : 60,
-    );
-    this.crystals.renderOrder = 11;
-    this.crystals.frustumCulled = false;
-    this.planetSpin.add(this.crystals);
 
     this.sparkU = {
       uTime: { value: 0 },
@@ -615,6 +612,7 @@ export class DimensionScene {
       uSpread: { value: 0 },
       uIntensity: { value: 1 },
       uCenterDim: { value: 0 },
+      uHemWhite: { value: 0.35 },
       uCenterWidth: { value: 0.24 },
       uResolution: { value: resolution },
       uLow: { value: this.lvl.ovalLow },
@@ -632,6 +630,48 @@ export class DimensionScene {
       side: THREE.DoubleSide,
     });
     this.additiveMaterials.push(ovalMat);
+
+    this.ringU = {
+      uTime: { value: 0 },
+      uAmp: { value: 1.4 },
+      uNearBoost: { value: 0 },
+      uSpread: { value: 0 },
+      uIntensity: { value: 0 },
+      uCenterDim: { value: 0 },
+      uHemWhite: { value: 0.35 },
+      uCenterWidth: { value: 0.24 },
+      uResolution: { value: resolution },
+      uLow: { value: this.col.ringLow },
+      uMid: { value: this.col.ringMid },
+      uHigh: { value: this.col.ringHigh },
+      uTop: { value: this.col.ringHigh },
+    };
+    const ringMat = new THREE.ShaderMaterial({
+      vertexShader: RIBBON_VERT,
+      fragmentShader: RIBBON_FRAG,
+      uniforms: this.ringU,
+      defines: { OCTAVES: octaves, OVAL: 1 },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.additiveMaterials.push(ringMat);
+    this.rings = new THREE.Mesh(
+      buildRings(
+        PLANET_RADIUS,
+        [
+          { tx: 0.42, ty: 0.1, radius: 1.15, width: 0.14 },
+          { tx: -0.25, ty: 0.5, radius: 1.26, width: 0.12 },
+          { tx: 0.12, ty: -0.62, radius: 1.37, width: 0.09 },
+        ],
+        lo ? 140 : 220,
+        lo ? 4 : 6,
+      ),
+      ringMat,
+    );
+    this.rings.renderOrder = 11;
+    this.rings.frustumCulled = false;
+    this.planetSpin.add(this.rings);
 
     this.biomeU = {
       uTime: { value: 0 },
@@ -774,23 +814,33 @@ export class DimensionScene {
     if (!this.lowTier) {
       defs.push({ pts: [[-120, -230], [-35, -252], [50, -244], [140, -224]], y0: 15, h: 30, seed: 9.2, gain: 0.4 });
     }
-    const dbg = new URLSearchParams(location.search).get("ribbon"); // DBG
-    if (dbg !== null) return [defs[Number(dbg)]]; // DBG
     return defs;
   }
 
   /**
-   * Places the planet relative to the end-of-ascent camera so it sits in the lower
-   * right on desktop (bottom centre on portrait), and derives biome directions.
+   * Places the planet relative to the end-of-ascent camera ("arrival": lower right on
+   * desktop, bottom centre on portrait), derives biome directions, and precomputes the
+   * chapter / overview framings the camera blends between in Act III.
    */
   private layoutPlanet(): void {
     const portrait = this.aspect < 0.9;
+    const wide = this.width >= 1024;
     const fov = (this.baseFov - 2) * DEG;
-    const tanH = Math.tan(fov / 2);
-    const D = portrait ? 58 : 34;
-    const nx = portrait ? 0.05 : this.aspect > 1.5 ? 0.6 : 0.52;
-    const ny = portrait ? -0.6 : -0.5;
-    this.v1.set(nx * D * tanH * this.aspect, ny * D * tanH, -D).applyQuaternion(this.endQuat);
+    this.tanH = Math.tan(fov / 2);
+    const fr = this.frames;
+
+    // arrival (continuity with the end of Act II)
+    const arrD = portrait ? 58 : 34;
+    this.setFrame(fr.arrival, portrait ? 0.05 : this.aspect > 1.5 ? 0.6 : 0.52, portrait ? -0.6 : -0.5, 0, 1, arrD);
+    // chapters: whole planet in the right ~40% (desktop) — dim and low behind content otherwise
+    if (wide) this.setFrame(fr.chapter, 0.58, -0.02, Math.min(0.46, 0.26 * this.aspect), 1);
+    else this.setFrame(fr.chapter, 0, -0.68, THREE.MathUtils.clamp(1.25 * this.aspect, 0.34, 0.72), 0.42);
+    // overview: full planet, all three zones visible
+    if (wide) this.setFrame(fr.overview, 0.02, -0.04, 0.46, 0.7);
+    else this.setFrame(fr.overview, 0, -0.4, THREE.MathUtils.clamp(0.8 * this.aspect, 0.3, 0.56), 0.55);
+
+    const a = fr.arrival;
+    this.v1.set(a.nx * a.d * this.tanH * this.aspect, a.ny * a.d * this.tanH, -a.d).applyQuaternion(this.endQuat);
     this.planetPos.copy(END_POS).add(this.v1);
     this.planetAnchor.position.copy(this.planetPos);
 
@@ -802,19 +852,26 @@ export class DimensionScene {
     // Biome latitudes straddle the latitude that faces the camera.
     this.facingDir(END_POS, this.endQuat, this.v2);
     const facingLat = Math.asin(THREE.MathUtils.clamp(this.v2.y, -1, 1));
-    const lats = [facingLat + 0.34, facingLat - 0.02, facingLat - 0.3];
     for (let i = 0; i < 3; i++) {
-      const lat = lats[i];
+      const lat = facingLat + LEVEL_LAT[i];
       const lon = LEVEL_LON[i];
       this.biomeDirs[i].set(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
     }
-    if (this.crystals) placeCrystals(this.crystals, this.biomeDirs[2], PLANET_RADIUS, createRng(77));
+    if (this.rings) this.rings.quaternion.setFromUnitVectors(FWD, this.biomeDirs[2]);
+  }
+
+  /** Framing = planet centre at NDC (nx, ny) with NDC radius r (or explicit distance d). */
+  private setFrame(f: Frame, nx: number, ny: number, r: number, dim: number, d?: number): void {
+    f.nx = nx;
+    f.ny = ny;
+    f.dim = dim;
+    f.d = d ?? PLANET_RADIUS / Math.sin(Math.atan(r * this.tanH));
   }
 
   /** Direction (planet-anchor space) of the surface point we want facing the viewer. */
   private facingDir(camPos: THREE.Vector3, camQuat: THREE.Quaternion, out: THREE.Vector3): THREE.Vector3 {
     out.copy(camPos).sub(this.planetPos).normalize();
-    this.v1.set(-0.42, 0.36, 0).applyQuaternion(camQuat);
+    this.v1.set(-0.3, 0.26, 0).applyQuaternion(camQuat);
     out.add(this.v1).normalize().applyQuaternion(this.planetInvQ);
     return out;
   }
@@ -913,7 +970,7 @@ export class DimensionScene {
 
     if (this.reducedMotion) {
       // Static frame per act / level / theme, re-rendered at most ~4 fps.
-      const sig = `${s.warpProgress < 0.5 ? 0 : 1}|${s.activeLevelIndex}|${this.isDark ? 1 : 0}|${this.width}x${this.height}`;
+      const sig = `${s.warpProgress < 0.5 ? 0 : 1}|${s.activeLevelIndex}|${(s.overviewFocus ?? 0) > 0.5 ? 1 : 0}|${s.realmProgress > 0.01 ? 1 : 0}|${this.isDark ? 1 : 0}|${this.width}x${this.height}`;
       if ((sig !== this.staticSignature || this.needsStatic) && now - this.lastRender > 250) {
         this.staticSignature = sig;
         this.needsStatic = false;
@@ -965,16 +1022,25 @@ export class DimensionScene {
     this.applyTheme();
 
     // --- scroll inputs -----------------------------------------------------
-    const warpIn = clamp01(s.warpProgress);
     const realmIn = clamp01(s.realmProgress);
+    const ovIn = clamp01(s.overviewFocus ?? 0);
+    // The journey overview can come into focus before the ascent finishes: finish the
+    // arrival early so the whole planet is framed while it is in view.
+    const warpRaw = clamp01(s.warpProgress);
+    const warpIn = warpRaw + (1 - warpRaw) * Math.max(ovIn, smoothstep(0, 0.04, realmIn));
     if (reduced) {
       this.smoothWarp = warpIn < 0.5 ? 0 : 1;
       this.smoothRealm = 0;
+      this.smoothOverview = ovIn > 0.5 ? 1 : 0;
+      this.smoothSettle = this.smoothOverview || realmIn > 0.01 ? 1 : 0;
       this.smoothPX = 0;
       this.smoothPY = 0;
     } else {
       this.smoothWarp = damp(this.smoothWarp, warpIn, 7, dt);
       this.smoothRealm = damp(this.smoothRealm, realmIn, 4, dt);
+      this.smoothOverview = damp(this.smoothOverview, ovIn, 3, dt);
+      const settleIn = Math.max(ovIn, smoothstep(0, 0.04, realmIn));
+      this.smoothSettle = damp(this.smoothSettle, settleIn, 2.5, dt);
       this.smoothPX = damp(this.smoothPX, THREE.MathUtils.clamp(s.pointerX, -1, 1), 3.6, dt);
       this.smoothPY = damp(this.smoothPY, THREE.MathUtils.clamp(s.pointerY, -1, 1), 3.6, dt);
     }
@@ -1015,7 +1081,26 @@ export class DimensionScene {
     cam.position.y += this.smoothPY * 0.3 * par;
     cam.quaternion.setFromEuler(this.euler.set(pitch, 0, roll, "YXZ"));
 
-    const yaw = -8 * DEG * this.smoothRealm;
+    // Act III framing: arrival → chapter (right 40% on desktop) ⇄ overview (whole planet).
+    const ov = this.smoothOverview;
+    const settle = this.smoothSettle;
+    const fr = this.frames;
+    const mix2 = (a: number, b: number, c: number) => a + (b - a) * c;
+    const tx = mix2(fr.chapter.nx, fr.overview.nx, ov);
+    const ty = mix2(fr.chapter.ny, fr.overview.ny, ov);
+    const td = mix2(fr.chapter.d, fr.overview.d, ov);
+    const fx = mix2(fr.arrival.nx, tx, settle);
+    const fy = mix2(fr.arrival.ny, ty, settle);
+    const fd = mix2(fr.arrival.d, td, settle);
+    this.planetDim = mix2(fr.arrival.dim, mix2(fr.chapter.dim, fr.overview.dim, ov), settle);
+    const arrive = smoothstep(0.85, 1, w);
+    if (arrive > 0) {
+      // camera position that puts the planet at (fx, fy) with distance fd, minus the arrival pose
+      this.v1.set(fx * fd * this.tanH * this.aspect, fy * fd * this.tanH, -fd).applyQuaternion(this.endQuat);
+      this.v2.copy(this.planetPos).sub(this.v1).sub(END_POS);
+      cam.position.addScaledVector(this.v2, arrive);
+    }
+    const yaw = reduced ? 0 : (-6 * this.smoothRealm * (1 - ov) + 4 * Math.sin(this.elapsed * 0.06) * ov) * DEG * arrive;
     if (yaw !== 0) {
       this.qYaw.setFromAxisAngle(UP, yaw);
       this.v1.copy(cam.position).sub(this.planetPos).applyQuaternion(this.qYaw);
@@ -1091,7 +1176,9 @@ export class DimensionScene {
       this.facingDir(cam.position, cam.quaternion, this.v2);
       const facingLon = Math.atan2(this.v2.x, this.v2.z);
       const drift = reduced ? 0 : 0.1 * Math.sin(this.elapsed * 0.05);
-      const target = facingLon - LEVEL_LON[level] + drift;
+      const chapterT = facingLon - LEVEL_LON[level];
+      const overviewT = facingLon - LEVEL_LON[1];
+      const target = chapterT + wrapAngle(overviewT - chapterT) * this.smoothOverview + drift;
       if (reduced || dt === 0 || planetFade < 0.05) {
         this.spin = target;
       } else {
@@ -1102,6 +1189,7 @@ export class DimensionScene {
       const pu = this.planetU;
       pu.uTime.value = time;
       pu.uFade.value = planetFade;
+      pu.uDim.value = this.planetDim;
       pu.uPulse.value = pulse;
       pu.uNightLift.value = this.scalar.nightLift;
       (pu.uPulseDir.value as THREE.Vector3).copy(this.biomeDirs[pulseLevel]);
@@ -1109,20 +1197,22 @@ export class DimensionScene {
       const accent = this.levelSrc.accent[pulseLevel];
       pulseCol.lerpColors(accent[1], accent[0], this.themeMix);
 
-      this.crystalU.uFade.value = planetFade;
-      // spires grow out of the surface only while L3 (Aurora Crystal) is in focus
-      this.crystals.scale.setScalar(0.94 + 0.06 * this.levelW.z);
-      this.crystals.visible = this.levelW.z > 0.02;
-      this.crystalU.uBoost.value = this.levelW.z + (pulseLevel === 2 ? pulse * 2 : 0);
-
-      this.atmoU.uIntensity.value = this.scalar.atmoIntensity * planetFade * (1 + celebrate * 1.2);
+      // L3 aurora rings: always faintly present, bright while Aurora Crystal is in focus
+      const ringFocus = Math.max(this.levelW.z * (1 - this.smoothOverview), 0.35 * this.smoothOverview);
+      const ru = this.ringU;
+      ru.uTime.value = time;
+      ru.uHemWhite.value = 0.35 * this.themeMix;
+      ru.uIntensity.value =
+        this.scalar.ringIntensity * planetFade * this.planetDim * (0.25 + 0.75 * ringFocus) *
+        (1 + (pulseLevel === 2 ? pulse * 1.6 : 0) + celebrate * 0.8);
+      this.atmoU.uIntensity.value = this.scalar.atmoIntensity * planetFade * this.planetDim * (1 + celebrate * 1.2);
       const ou = this.ovalU;
       ou.uTime.value = time;
-      ou.uIntensity.value = this.scalar.ovalIntensity * planetFade * (1 + pulse + celebrate);
+      ou.uIntensity.value = this.scalar.ovalIntensity * planetFade * this.planetDim * (1 + pulse * 0.6 + celebrate);
       ou.uSpread.value = celebrate;
 
       this.biomeU.uTime.value = time;
-      this.biomeU.uOpacity.value = this.scalar.biomeOpacity * planetFade;
+      this.biomeU.uOpacity.value = this.scalar.biomeOpacity * planetFade * this.planetDim;
       this.sparks.visible = pulse > 0.005;
       this.sparkU.uPulse.value = pulse;
       this.sparkU.uTime.value = time;
