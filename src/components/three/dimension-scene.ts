@@ -68,9 +68,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 const THEME_COLORS = {
   skyZenith: ["#03060F", "#C9DEF1"],
   skyMid: ["#071327", "#E6F0F8"],
-  skyHorizon: ["#0E2A3A", "#FBEFF4"],
-  skyGlow: ["#0C3A3A", "#FFE6EF"],
-  skyHaze: ["#1F8A6C", "#9ED9CB"],
+  skyHorizon: ["#0B2232", "#FBEFF4"],
+  skyGlow: ["#0A2E30", "#FFE6EF"],
+  skyHaze: ["#1B7A68", "#9ED9CB"],
   skySun: ["#000000", "#FFE3EE"],
   space: ["#02040A", "#DCE8F4"],
   milky: ["#3A4C6A", "#000000"],
@@ -79,17 +79,17 @@ const THEME_COLORS = {
   auroraHigh: ["#8B8CFF", "#6D5DF0"],
   auroraTop: ["#FF9EC4", "#BE3A6E"],
   rock: ["#050B16", "#8FAEC4"],
-  ice: ["#10223A", "#C3D9E8"],
-  snow: ["#B8D8E8", "#FFFFFF"],
-  skyLight: ["#2A4A5C", "#F2F8FC"],
+  ice: ["#0E1D33", "#C3D9E8"],
+  snow: ["#9FC2D6", "#FFFFFF"],
+  skyLight: ["#1C3646", "#F2F8FC"],
   groundLight: ["#04080F", "#AFC6D6"],
-  moonCol: ["#33507A", "#FFF2E8"],
-  rim: ["#1F9C78", "#5FB7D0"],
+  moonCol: ["#2A4468", "#FFF2E8"],
+  rim: ["#127A63", "#5FB7D0"],
   waterDeep: ["#030913", "#DCE9F2"],
   waterSheen: ["#3FE0D0", "#FFFFFF"],
   mote: ["#DFF6FF", "#7FA9C4"],
-  ice2: ["#BFE6F2", "#F4FBFF"],
-  iceCrack: ["#7FB8CC", "#A9CFE0"],
+  ice2: ["#A9CFDD", "#F4FBFF"],
+  iceCrack: ["#5FC8E8", "#7FB4D0"],
   ocean: ["#06324A", "#7CC4E0"],
   forest: ["#0C2A24", "#3F7A5E"],
   coast: ["#6FE3FF", "#0891B2"],
@@ -130,15 +130,15 @@ const LEVEL_COLORS = {
 
 /** Scalar settings per theme: [dark, light]. */
 const THEME_SCALARS = {
-  auroraIntensity: [1.0, 0.42],
-  hazeAmt: [0.28, 0.1],
+  auroraIntensity: [2.4, 0.6],
+  hazeAmt: [0.16, 0.08],
   sunAmt: [0, 1],
   milky: [1, 0],
   starOpacity: [1, 0],
   waterAlpha: [0.64, 0.8],
   moteOpacity: [0.5, 0.35],
-  nightLift: [0.025, 0.28],
-  atmoIntensity: [1.1, 0.55],
+  nightLift: [0.03, 0.3],
+  atmoIntensity: [0.9, 0.55],
   nebulaAmt: [0.9, 0.5],
   centerDim: [0.5, 0.3],
   exposure: [1.0, 0.98],
@@ -239,6 +239,7 @@ export class DimensionScene {
   private readonly stars: THREE.Points;
   private readonly starU: Uniforms;
   private readonly world = new THREE.Group();
+  private readonly ground = new THREE.Group();
   private readonly terrainU: Uniforms;
   private readonly waterU: Uniforms;
   private readonly ribbons: THREE.Mesh;
@@ -328,6 +329,10 @@ export class DimensionScene {
       uNebulaAmt: { value: 0 },
       uMilky: { value: 1 },
       uExposure: { value: 1 },
+      uInside: { value: 0 },
+      uGroundFade: { value: 0 },
+      uInLow: { value: this.col.auroraLow },
+      uInHigh: { value: this.col.auroraHigh },
     };
     this.sky = new THREE.Mesh(
       new THREE.SphereGeometry(1000, 48, 24),
@@ -392,7 +397,7 @@ export class DimensionScene {
     const nearGeo = mergeTerrain([
       buildRidge(simplex, {
         width: 300, depth: 50, segX: lo ? 70 : 150, segZ: lo ? 12 : 26,
-        height: 13, seed: 3.1, z: -62, channel: 22, freq: 0.022,
+        height: 13, seed: 3.1, z: -62, channel: 22, freq: 0.018,
       }),
       buildForeground(simplex, lo ? 50 : 110, lo ? 8 : 16),
     ]);
@@ -405,13 +410,14 @@ export class DimensionScene {
       height: 38, seed: 15.2, z: -190, channel: 0, freq: 0.011,
     });
     for (const geo of [nearGeo, midGeo, farGeo]) {
-      this.world.add(new THREE.Mesh(geo, terrainMat));
+      this.ground.add(new THREE.Mesh(geo, terrainMat));
     }
     for (const geo of [nearGeo, midGeo]) {
       const mirror = new THREE.Mesh(geo, terrainMat);
       mirror.scale.y = -1;
-      this.world.add(mirror);
+      this.ground.add(mirror);
     }
+    this.world.add(this.ground);
 
     /* -------------------------------------------------------------- water */
     this.waterU = {
@@ -438,16 +444,17 @@ export class DimensionScene {
     );
     water.position.set(0, 0, -190);
     water.renderOrder = 2;
-    this.world.add(water);
+    this.ground.add(water);
 
     /* ------------------------------------------------------------ aurora */
     this.ribbonU = {
       uTime: { value: 0 },
-      uAmp: { value: 2.4 },
+      uAmp: { value: 3.6 },
       uNearBoost: { value: 0.6 },
       uSpread: { value: 0 },
       uIntensity: { value: 1 },
       uCenterDim: { value: 0.5 },
+      uCenterWidth: { value: 0.24 },
       uResolution: { value: resolution },
       uLow: { value: this.col.auroraLow },
       uMid: { value: this.col.auroraMid },
@@ -608,6 +615,7 @@ export class DimensionScene {
       uSpread: { value: 0 },
       uIntensity: { value: 1 },
       uCenterDim: { value: 0 },
+      uCenterWidth: { value: 0.24 },
       uResolution: { value: resolution },
       uLow: { value: this.lvl.ovalLow },
       uMid: { value: this.lvl.ovalMid },
@@ -766,6 +774,8 @@ export class DimensionScene {
     if (!this.lowTier) {
       defs.push({ pts: [[-120, -230], [-35, -252], [50, -244], [140, -224]], y0: 15, h: 30, seed: 9.2, gain: 0.4 });
     }
+    const dbg = new URLSearchParams(location.search).get("ribbon"); // DBG
+    if (dbg !== null) return [defs[Number(dbg)]]; // DBG
     return defs;
   }
 
@@ -787,7 +797,7 @@ export class DimensionScene {
     this.v1.set(-0.35, 0.8, 0.5).normalize().applyQuaternion(this.endQuat);
     this.planetAnchor.quaternion.setFromUnitVectors(UP, this.v1);
     this.planetInvQ.copy(this.planetAnchor.quaternion).invert();
-    this.sunDir.set(-0.75, 0.5, 0.45).normalize().applyQuaternion(this.endQuat);
+    this.sunDir.set(-0.85, 0.42, 0.05).normalize().applyQuaternion(this.endQuat);
 
     // Biome latitudes straddle the latitude that faces the camera.
     this.facingDir(END_POS, this.endQuat, this.v2);
@@ -1036,6 +1046,9 @@ export class DimensionScene {
     sky.uSunAmt.value = this.scalar.sunAmt * (1 - space * 0.7);
     sky.uNebulaAmt.value = this.scalar.nebulaAmt * space;
     sky.uMilky.value = this.scalar.milky;
+    sky.uGroundFade.value = smoothstep(0.25, 0.68, w);
+    // passing through the curtains: bell over the aurora zone (≈100–300 km)
+    sky.uInside.value = (reduced ? 0 : Math.exp(-Math.pow((w - 0.58) / 0.12, 2))) * this.scalar.auroraIntensity * 0.32;
 
     this.starU.uTime.value = time;
     this.starU.uHorizonCut.value = horizonCut;
@@ -1044,6 +1057,7 @@ export class DimensionScene {
 
     // --- world (terrain, water, curtains) -----------------------------------
     this.world.visible = worldFade > 0.001 || ribbonFade > 0.001;
+    this.ground.visible = worldFade > 0.001;
     const fogCol = this.terrainU.uFogCol.value as THREE.Color;
     fogCol.copy(this.col.skyHorizon).add(this.tmpColor2.copy(this.col.skyGlow).multiplyScalar(0.6));
     fogCol.lerp(this.col.space, smoothstep(0.25, 0.68, w));
@@ -1055,7 +1069,10 @@ export class DimensionScene {
     const ribbon = this.ribbonU;
     ribbon.uTime.value = time;
     ribbon.uIntensity.value = this.scalar.auroraIntensity * intro * ribbonFade * (1 + pulse * 0.8 + celebrate * 0.6);
-    ribbon.uCenterDim.value = this.scalar.centerDim * (1 - smoothstep(0.2, 0.5, w));
+    // keep the curtains calm behind the centred hero copy (wider + stronger on narrow screens)
+    const narrow = this.aspect < 0.9;
+    ribbon.uCenterWidth.value = narrow ? 0.42 : 0.24;
+    ribbon.uCenterDim.value = Math.min(0.9, this.scalar.centerDim * (narrow ? 1.6 : 1)) * (1 - smoothstep(0.2, 0.5, w));
     ribbon.uNearBoost.value = 0.6;
     this.ribbons.visible = ribbonFade > 0.001;
     this.ribbonMirror.visible = worldFade > 0.001 && this.ribbons.visible;

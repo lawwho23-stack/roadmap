@@ -98,6 +98,10 @@ export const SKY_FRAG = /* glsl */ `
   uniform float uNebulaAmt;
   uniform float uMilky;
   uniform float uExposure;
+  uniform float uInside;
+  uniform float uGroundFade;
+  uniform vec3 uInLow;
+  uniform vec3 uInHigh;
   varying vec3 vDir;
   ${NOISE_GLSL}
   ${NOISE3_GLSL}
@@ -109,6 +113,7 @@ export const SKY_FRAG = /* glsl */ `
     vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.2, up));
     col = mix(col, uZenith, smoothstep(0.16, 0.8, up));
     col += uGlow * exp(-pow(h / 0.07, 2.0));
+    col = mix(col, uSpaceCol, uGroundFade * smoothstep(0.02, -0.06, h));
 
     vec3 sunDir = normalize(vec3(0.32, 0.05, -1.0));
     float sd = max(dot(d, sunDir), 0.0);
@@ -120,6 +125,16 @@ export const SKY_FRAG = /* glsl */ `
     float hn = fbm(vec2(az * 2.4 + uTime * 0.012, h * 3.2 - uTime * 0.004));
     float sides = 0.55 + 0.45 * smoothstep(0.1, 0.9, abs(az));
     col += uHaze * band * hn * hn * uHazeAmt * sides;
+
+    // Inside the aurora layer (Act II): luminous vertical rays all around the camera.
+    if (uInside > 0.001) {
+      float r1 = vnoise(vec2(az * 26.0, h * 1.6 - uTime * 0.06));
+      float r2 = vnoise(vec2(az * 9.0 + 3.0, h * 0.8 + uTime * 0.03));
+      float streak = pow(r1, 3.0) * (0.4 + 0.9 * r2);
+      vec3 ic = mix(uInLow, uInHigh, smoothstep(-0.4, 0.7, h));
+      float edge = 0.55 + 0.45 * smoothstep(0.0, 1.2, abs(az)); // brighter toward the screen edges
+      col += ic * (streak * 0.55 + 0.1 * r2) * uInside * edge * (1.0 - smoothstep(0.75, 1.0, abs(h)));
+    }
 
     // Faint Milky Way.
     vec3 bandN = normalize(vec3(0.42, 0.55, 0.72));
@@ -157,7 +172,7 @@ export const STAR_VERT = /* glsl */ `
     vec3 dir = normalize((modelMatrix * vec4(position, 0.0)).xyz);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     float tw = 0.62 + 0.38 * sin(uTime * (0.5 + aPhase * 2.2) + aPhase * 40.0);
-    gl_PointSize = aSize * uPixelRatio * (1.0 + uSizeBoost);
+    gl_PointSize = aSize * 1.35 * uPixelRatio * (1.0 + uSizeBoost);
     float horizon = mix(1.0, smoothstep(0.015, 0.14, dir.y), uHorizonCut);
     vAlpha = tw * horizon;
     vColor = aColor;
@@ -224,6 +239,11 @@ export const RIBBON_VERT = /* glsl */ `
     float wave = sin(uv.x * 7.0 - uTime * 0.48 + aSeed * 2.0) * 0.25;
     float sway = 0.35 + 0.65 * uv.y;
     p += aSide * ((fold + wave) * uAmp + ripple) * sway;
+    #ifndef OVAL
+      // the whole column rises and falls so the lower border is never a clean arc
+      p.y += (fbm(rc(uv.x, 7.0) + vec2(t * 1.4, aSeed * 2.3)) - 0.5) * 6.0
+           + (vnoise(rc(uv.x, 38.0) + vec2(t * 3.0, aSeed)) - 0.5) * 2.2;
+    #endif
 
     #ifdef OVAL
       vEdge = aGain;
@@ -241,6 +261,7 @@ export const RIBBON_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uIntensity;
   uniform float uCenterDim;
+  uniform float uCenterWidth;
   uniform vec2 uResolution;
   uniform vec3 uLow;
   uniform vec3 uMid;
@@ -254,23 +275,25 @@ export const RIBBON_FRAG = /* glsl */ `
   ${RIBBON_COORD}
   void main() {
     float v = vUv.y;
-    float hem = smoothstep(0.0, 0.035, v) * pow(1.0 - v, 1.15);
-    float glow = exp(-v * 7.0) * smoothstep(0.0, 0.02, v);
+    float hem = smoothstep(0.0, 0.07, v) * pow(1.0 - v, 1.15);
+    float glow = exp(-v * 9.0) * smoothstep(0.0, 0.05, v);
     float rays = vnoise(rc(vUv.x, 95.0) + vec2(uTime * 0.18 + vSeed * 7.0, v * 1.4));
     float rays2 = vnoise(rc(vUv.x, 27.0) + vec2(-uTime * 0.09, v * 0.7 + vSeed));
-    rays = mix(0.12, 1.0, rays * rays) * mix(0.45, 1.3, rays2 * rays2);
+    rays = 1.3 * rays * rays * mix(0.45, 1.4, rays2);
     float pulse = 0.62 + 0.38 * sin(vUv.x * 9.0 - uTime * 0.55 + vSeed * 3.0);
     float breath = 0.78 + 0.22 * sin(uTime * (6.2831853 / (7.0 + mod(vSeed * 3.7, 4.0))) + vSeed * 5.0);
 
     vec3 col = mix(uLow, uMid, smoothstep(0.1, 0.5, v));
     col = mix(col, uHigh, smoothstep(0.42, 0.88, v));
     col = mix(col, uTop, smoothstep(0.8, 1.0, v) * 0.7);
-    col = mix(col, vec3(1.0), (1.0 - smoothstep(0.0, 0.06, v)) * 0.18);
+    col = mix(col, vec3(0.85, 1.0, 0.95), (1.0 - smoothstep(0.0, 0.07, v)) * 0.35);
 
-    float a = (hem * rays * 0.9 + glow * 0.35) * pulse * breath * vEdge * vFade * uIntensity;
+    float seg = smoothstep(0.25, 0.75, vnoise(rc(vUv.x, 6.0) + vec2(uTime * 0.03, vSeed * 3.0)));
+    float line = exp(-pow((v - 0.05 - rays2 * 0.04) / 0.035, 2.0)) * (0.35 + 0.65 * rays2);
+    float a = (hem * rays + glow * rays2 * rays2 * 0.25 + line * 0.55) * mix(0.3, 1.0, seg) * pulse * breath * vEdge * vFade * uIntensity;
 
     vec2 sc = gl_FragCoord.xy / uResolution - 0.5;
-    float cm = exp(-pow(sc.x / 0.24, 2.0)) * (1.0 - smoothstep(0.18, 0.5, sc.y));
+    float cm = exp(-pow(sc.x / uCenterWidth, 2.0)) * (1.0 - smoothstep(0.2, 0.5, sc.y));
     a *= 1.0 - uCenterDim * cm;
 
     gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
@@ -285,10 +308,12 @@ export const RIBBON_FRAG = /* glsl */ `
 export const TERRAIN_VERT = /* glsl */ `
   attribute float aMat;
   varying float vMat;
+  varying float vMirror;
   varying vec3 vNormalW;
   varying vec3 vWorld;
   void main() {
     vMat = aMat;
+    vMirror = step(determinant(mat3(modelMatrix)), 0.0);
     vNormalW = normalize(mat3(modelMatrix) * normal);
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vWorld = wp.xyz;
@@ -311,9 +336,11 @@ export const TERRAIN_FRAG = /* glsl */ `
   uniform float uFogFar;
   uniform float uWorldFade;
   varying float vMat;
+  varying float vMirror;
   varying vec3 vNormalW;
   varying vec3 vWorld;
   void main() {
+    if (vMirror > 0.5 && vWorld.y > 0.0) discard; // reflection only below the water line
     vec3 N = normalize(vNormalW);
     vec3 base = mix(uRock, uIce, smoothstep(0.0, 0.5, vMat));
     base = mix(base, uSnow, smoothstep(0.5, 1.0, vMat));
@@ -321,8 +348,8 @@ export const TERRAIN_FRAG = /* glsl */ `
     light += uMoonCol * max(dot(N, uMoonDir), 0.0);
     vec3 col = base * light;
     vec3 V = normalize(uCamPos - vWorld);
-    float fres = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0);
-    col += uRimCol * fres * (0.25 + 0.75 * smoothstep(0.4, 1.0, vMat));
+    float fres = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 5.0);
+    col += uRimCol * fres * smoothstep(0.6, 1.0, vMat) * 0.45;
     float dist = length(vWorld - uCamPos);
     float fog = smoothstep(uFogNear, uFogFar, dist);
     fog = max(fog, 1.0 - uWorldFade);
@@ -468,46 +495,60 @@ export const PLANET_FRAG = /* glsl */ `
 
     float c = fbm3(n * 2.3 + 3.1);
     float detail = vnoise3(n * 16.0);
+    float fine = vnoise3(n * 42.0);
 
-    // L1 Glacier: cracked ice.
-    float crack = 1.0 - smoothstep(0.0, 0.03, abs(vnoise3(n * 8.0) - 0.5));
-    crack = max(crack, (1.0 - smoothstep(0.0, 0.02, abs(vnoise3(n * 22.0 + 7.0) - 0.5))) * 0.6);
-    vec3 glacier = mix(uIce, uIceCrack, clamp(crack * 0.85 + detail * 0.2, 0.0, 1.0));
+    vec3 ocean = mix(uOcean * 0.45, uOcean, smoothstep(0.2, 0.5, c));
+
+    // L1 Glacier: ice sheets broken by dark leads + thin blue crevasses.
+    float iceMask = smoothstep(0.37, 0.40, c + detail * 0.06);
+    float crack = 1.0 - smoothstep(0.0, 0.012, abs(vnoise3(n * 7.0 + 1.0) - 0.5));
+    crack = max(crack, (1.0 - smoothstep(0.0, 0.008, abs(vnoise3(n * 19.0 + 7.0) - 0.5))) * 0.5);
+    vec3 ice = mix(uIce * 0.8, uIce, detail) * (0.92 + 0.08 * fine);
+    ice = mix(ice, uIceCrack, crack * 0.75);
+    vec3 glacier = mix(ocean * 0.8, ice, iceMask);
 
     // L2 Ocean & boreal forest with a bioluminescent coastline.
-    float land = smoothstep(0.5, 0.525, c);
+    float land = smoothstep(0.52, 0.535, c);
     float bands = vnoise3(n * vec3(5.0, 30.0, 5.0));
-    vec3 forest = mix(uForest * 0.7, uForest * 1.5, bands);
-    vec3 ocean = mix(uOcean * 0.65, uOcean, smoothstep(0.25, 0.5, c));
+    vec3 forest = mix(uForest * 0.6, uForest * 1.5, bands * 0.7 + fine * 0.3);
+    forest = mix(forest, uIce * 0.7, smoothstep(0.66, 0.72, c) * 0.8); // snowy ridges
     vec3 of = mix(ocean, forest, land);
-    float coast = exp(-pow((c - 0.512) / 0.009, 2.0));
+    float coast = exp(-pow((c - 0.522) / 0.007, 2.0));
 
-    // L3 Aurora crystal plains.
-    float vein = 1.0 - smoothstep(0.0, 0.025, abs(vnoise3(n * 11.0 + 2.0) - 0.5));
-    vec3 crys = mix(uCrystalGround, uCrystalGround * 1.9, detail);
-    float speck = pow(vnoise3(n * 46.0), 9.0) * 5.0;
+    // L3 Aurora crystal plains: dark violet ground, glowing veins.
+    float cland = smoothstep(0.44, 0.46, c);
+    float vein = 1.0 - smoothstep(0.0, 0.02, abs(vnoise3(n * 10.0 + 2.0) - 0.5));
+    vec3 crys = mix(ocean * 0.6, mix(uCrystalGround, uCrystalGround * 1.8, detail), cland);
+    float speck = pow(fine, 9.0) * 4.0;
 
     vec3 albedo = glacier * w.x + of * w.y + crys * w.z;
-    vec3 emis = uCoast * coast * (0.65 + 0.35 * sin(uTime * 1.3 + c * 90.0)) * w.y * 1.3
-              + uCrystalGlow * (speck + vein * 0.35 + 0.06) * w.z;
-    emis *= 1.0 + dot(w, uFocus) * 0.6;
+    vec3 emis = uCoast * coast * (0.7 + 0.3 * sin(uTime * 1.3 + c * 90.0)) * w.y * 1.4
+              + uCrystalGlow * (speck + vein * 0.5) * cland * w.z
+              + uIceCrack * crack * iceMask * w.x * 0.18;
+    emis *= 0.75 + dot(w, uFocus) * 0.6;
+
+    // Clouds drift slowly over everything.
+    float cl = fbm3(n * 3.4 + vec3(uTime * 0.004, 0.0, uTime * 0.002) + 9.0);
+    float cloud = smoothstep(0.52, 0.72, cl) * 0.55;
 
     vec3 NW = normalize(vNW);
     float ndl = dot(NW, uSunDir);
-    float diff = smoothstep(-0.12, 1.0, ndl);
+    float diff = smoothstep(-0.1, 1.0, ndl);
     vec3 V = normalize(uCamPos - vWorld);
     vec3 H = normalize(uSunDir + V);
-    float spec = pow(max(dot(NW, H), 0.0), 70.0) * (1.0 - land) * w.y * 0.9
-               + pow(max(dot(NW, H), 0.0), 30.0) * w.x * 0.25;
-    float night = 1.0 - smoothstep(-0.3, 0.15, ndl);
+    float nh = max(dot(NW, H), 0.0);
+    float water = (1.0 - land) * w.y + (1.0 - iceMask) * w.x + (1.0 - cland) * w.z;
+    float spec = pow(nh, 80.0) * water * 0.9 * (1.0 - cloud);
+    float night = 1.0 - smoothstep(-0.3, 0.12, ndl);
 
-    vec3 col = albedo * (diff + uNightLift) + spec * vec3(0.85, 0.95, 1.0);
-    col += emis * (0.3 + 0.7 * night);
-    float term = exp(-pow((ndl + 0.02) / 0.13, 2.0));
-    col += uDawn * term * (0.12 + 0.45 * w.z);
+    vec3 surf = mix(albedo, vec3(0.92, 0.96, 1.0), cloud);
+    vec3 col = surf * (diff + uNightLift) + spec * vec3(0.85, 0.95, 1.0);
+    col += emis * (0.25 + 0.75 * night) * (1.0 - cloud * 0.7);
+    float term = exp(-pow((ndl + 0.02) / 0.12, 2.0));
+    col += uDawn * term * (0.1 + 0.4 * w.z);
 
-    float fres = pow(1.0 - max(dot(NW, V), 0.0), 3.0);
-    col += uAtmo * fres * (0.2 + 0.9 * max(ndl + 0.25, 0.0));
+    float fres = pow(1.0 - max(dot(NW, V), 0.0), 2.5);
+    col += uAtmo * fres * (0.15 + 0.85 * smoothstep(-0.35, 0.5, ndl));
 
     float ang = acos(clamp(dot(n, uPulseDir), -1.0, 1.0));
     float ringR = (1.0 - uPulse) * 1.25;
@@ -540,8 +581,8 @@ export const ATMO_FRAG = /* glsl */ `
   varying vec3 vNW;
   void main() {
     float d = -dot(normalize(vNV), normalize(-vViewPos));
-    float rim = smoothstep(0.0, 0.42, d);
-    rim = pow(rim, 2.2) * (1.0 - smoothstep(0.42, 0.62, d) * 0.65);
+    float rim = smoothstep(0.08, 0.44, d);
+    rim = pow(rim, 3.0);
     float lit = 0.3 + 0.7 * smoothstep(-0.45, 0.6, dot(normalize(vNW), uSunDir));
     gl_FragColor = vec4(uColor, clamp(rim * lit * uIntensity, 0.0, 1.0));
     ${OUTPUT}
