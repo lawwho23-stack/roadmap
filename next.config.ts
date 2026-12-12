@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
+  // Playwright's baseURL uses 127.0.0.1; Next dev only allows localhost by default.
+  allowedDevOrigins: ["127.0.0.1"],
   async headers() {
     return [
       {

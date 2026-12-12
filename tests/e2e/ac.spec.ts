@@ -84,7 +84,7 @@ test.describe("Agentic Coding Roadmap open-access experience", () => {
 
     // Search and filter in the All Resources explorer
     const explorer = page.locator("#resource-explorer");
-    const searchInput = explorer.getByLabel("Search all 13 learning resources");
+    const searchInput = explorer.getByLabel("Search titles, tags, topics, or sources...");
 
     await searchInput.fill("Andrew Ng");
     await expect(explorer.getByText("Showing 1 of 13")).toBeVisible();
@@ -100,7 +100,7 @@ test.describe("Agentic Coding Roadmap open-access experience", () => {
     await expect(explorer.getByText("Showing 13 of 13")).toBeVisible();
 
     await explorer
-      .getByRole("group", { name: "Filter by status" })
+      .getByRole("group", { name: "Status", exact: true })
       .getByRole("button", { name: "Completed" })
       .click();
     await expect(explorer.getByText("Showing 1 of 13")).toBeVisible();
@@ -110,6 +110,6 @@ test.describe("Agentic Coding Roadmap open-access experience", () => {
 
     // Empty-state check for unmatched query
     await searchInput.fill("nonexistent-query-xyz");
-    await expect(explorer.getByText("No matching resources found")).toBeVisible();
+    await expect(explorer.getByText("No resources match your filters")).toBeVisible();
   });
 });

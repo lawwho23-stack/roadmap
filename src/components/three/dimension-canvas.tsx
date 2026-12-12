@@ -38,7 +38,7 @@ export function DimensionCanvas() {
       const width = window.innerWidth || 1;
       const height = window.innerHeight || 1;
       dimensionState.pointerX = (event.clientX / width) * 2 - 1;
-      dimensionState.pointerY = (event.clientY / height) * 2 - 1;
+      dimensionState.pointerY = -((event.clientY / height) * 2 - 1);
     };
 
     const themeObserver = new MutationObserver(() => {
@@ -68,7 +68,7 @@ export function DimensionCanvas() {
     return (
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 h-full w-full bg-[radial-gradient(ellipse_at_top_right,rgba(56,189,248,0.14),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(129,140,248,0.12),transparent_55%),linear-gradient(180deg,#f8fafc_0%,#eef5fc_50%,#f5f0fc_100%)] dark:bg-[radial-gradient(ellipse_at_top_right,rgba(56,189,248,0.16),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(192,132,252,0.14),transparent_55%),linear-gradient(180deg,#040712_0%,#07071c_55%,#0c061c_100%)]"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full bg-[radial-gradient(ellipse_at_70%_0%,rgba(5,150,105,0.10),transparent_55%),radial-gradient(ellipse_at_20%_10%,rgba(109,93,240,0.08),transparent_55%),linear-gradient(180deg,#F4F8FB_0%,#EAF3FA_55%,#FBEFF4_100%)] dark:bg-[radial-gradient(ellipse_at_70%_0%,rgba(75,240,168,0.14),transparent_55%),radial-gradient(ellipse_at_20%_10%,rgba(139,140,255,0.14),transparent_55%),linear-gradient(180deg,#050A14_0%,#071327_60%,#0A0F22_100%)]"
       />
     );
   }

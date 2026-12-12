@@ -4,19 +4,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium tracking-[-0.01em] transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium tracking-[-0.01em] transition-[transform,box-shadow,filter,background-color,border-color,color] duration-200 ease-[cubic-bezier(.22,1,.36,1)] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[.97] disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-gradient-to-b from-sky-500 to-sky-600 text-sky-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_1px_2px_rgba(0,0,0,0.25),0_10px_24px_-10px_rgba(14,165,233,0.55)] hover:brightness-110 active:translate-y-px dark:from-[#38bdf8] dark:to-[#0ea5e9] dark:text-[#031525] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.4),0_12px_28px_-10px_rgba(56,189,248,0.45)]",
+          "bg-gradient-to-b from-[#047857] to-[#065F46] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(10,40,70,0.2),0_10px_24px_-12px_rgba(4,120,87,0.55)] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(10,40,70,0.2),0_14px_30px_-12px_rgba(4,120,87,0.7)] dark:bg-[linear-gradient(180deg,#7DF7C2_0%,#4BF0A8_45%,#2FD893_100%)] dark:text-[#03241A] dark:shadow-[inset_0_1px_0_rgba(255,255,255,.5),0_1px_2px_rgba(0,0,0,.4),0_14px_30px_-12px_rgba(75,240,168,.55)] dark:hover:brightness-105 dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,.5),0_1px_2px_rgba(0,0,0,.4),0_16px_36px_-12px_rgba(75,240,168,.75)]",
         secondary:
-          "border border-border bg-secondary text-secondary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-accent active:translate-y-px",
+          "border border-border bg-secondary text-secondary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-accent",
         outline:
-          "border border-border bg-card/65 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-sm hover:border-foreground/20 hover:bg-accent/70 active:translate-y-px",
+          "border border-border bg-card/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md hover:border-[color-mix(in_srgb,var(--aurora-2)_45%,transparent)] hover:bg-accent/60 hover:text-foreground",
         ghost: "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:opacity-90 active:translate-y-px",
+          "bg-destructive text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:opacity-90",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
