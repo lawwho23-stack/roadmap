@@ -14,22 +14,22 @@ export function Logo({ className, compact = false, href = "/" }: { className?: s
       aria-label="AC home"
       className={cn("group inline-flex shrink-0 items-center gap-2.5 rounded-lg outline-none", className)}
     >
-      <span className="relative flex size-8 shrink-0 items-center justify-center rounded-[10px] shadow-[0_2px_12px_-2px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:scale-[1.03] sm:size-9">
+      <span className="relative flex size-8 shrink-0 items-center justify-center rounded-[10px] shadow-[0_2px_12px_-2px_rgba(0,0,0,0.5),0_0_18px_-6px_rgba(75,240,168,0.45)] transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] group-hover:-rotate-3 group-hover:scale-[1.06] sm:size-9">
         <svg className="size-full" viewBox="0 0 64 64" fill="none" aria-hidden="true">
           <defs>
             <linearGradient id={tileId} x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#111b36" />
-              <stop offset="100%" stopColor="#040712" />
+              <stop offset="0%" stopColor="#101d31" />
+              <stop offset="100%" stopColor="#050a14" />
             </linearGradient>
             <linearGradient id={rimId} x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#f8fafc" stopOpacity="0.32" />
-              <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#818cf8" stopOpacity="0.4" />
+              <stop offset="0%" stopColor="#eaf6f4" stopOpacity="0.34" />
+              <stop offset="50%" stopColor="#4bf0a8" stopOpacity="0.32" />
+              <stop offset="100%" stopColor="#8b8cff" stopOpacity="0.42" />
             </linearGradient>
             <linearGradient id={arcId} x1="34" y1="22" x2="52" y2="42" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#e0f2fe" />
-              <stop offset="50%" stopColor="#38bdf8" />
-              <stop offset="100%" stopColor="#818cf8" />
+              <stop offset="0%" stopColor="#4bf0a8" />
+              <stop offset="50%" stopColor="#3fe0d0" />
+              <stop offset="100%" stopColor="#8b8cff" />
             </linearGradient>
           </defs>
           <rect
@@ -44,14 +44,14 @@ export function Logo({ className, compact = false, href = "/" }: { className?: s
           />
           <path
             d="M12.5 43L22 20L31.5 43"
-            stroke="#f8fafc"
+            stroke="#eaf6f4"
             strokeWidth="3.6"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
           <path
             d="M16.8 35.5H27.2"
-            stroke="#f8fafc"
+            stroke="#eaf6f4"
             strokeWidth="2.8"
             strokeLinecap="round"
             strokeOpacity="0.58"
@@ -62,7 +62,7 @@ export function Logo({ className, compact = false, href = "/" }: { className?: s
             strokeWidth="3.6"
             strokeLinecap="round"
           />
-          <circle cx="22" cy="20" r="3.2" fill="#38bdf8" />
+          <circle cx="22" cy="20" r="3.2" fill="#ff9ec4" />
         </svg>
       </span>
 

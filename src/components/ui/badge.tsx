@@ -7,7 +7,8 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-primary/25 bg-mint-soft text-primary",
+        default: "border-mint/30 bg-mint-soft text-mint",
+        aurora: "border-transparent bg-[image:var(--aurora-gradient)] text-white dark:text-[#04121F]",
         secondary: "border-indigo/25 bg-indigo-soft text-indigo",
         outline: "border-border bg-surface/60 text-muted-foreground",
         success: "border-success-border bg-success-bg text-success-foreground",

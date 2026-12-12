@@ -5,19 +5,26 @@
 export type DimensionState = {
   /** Normalized overall page scroll progress [0..1] */
   scrollProgress: number;
-  /** Normalized first-scroll warp rift progress [0..1]: 0 = Hero Threshold, 1 = Inside Learning Dimension */
+  /** Act II "Aurora Passage" progress [0..1]: 0 = on the ice ridge (hero), 1 = in orbit above the planet */
   warpProgress: number;
-  /** Normalized progress inside the Learning Dimension [0..1] across Levels 01..03 */
+  /** Normalized progress inside the Learning Realm [0..1] across Levels 01..03 */
   realmProgress: number;
-  /** Currently active level index (0, 1, or 2) */
+  /** Currently active level index (0, 1, or 2) → biome facing the camera */
   activeLevelIndex: number;
-  /** Normalized pointer coordinates [-1..1] */
+  /** Normalized pointer coordinates [-1..1] (y up = positive) */
   pointerX: number;
   pointerY: number;
   /** Pulse intensity [0..1] decayed by the render loop when a user completes a step */
   pulseIntensity: number;
-  /** Which level cluster (0..2) should pulse */
+  /** Which level biome (0..2) should pulse */
   pulseLevelIndex: number;
+  /**
+   * Optional load "dawn-up" [0..1]. The scene already ramps itself in over ~2.2s;
+   * a UI timeline may additionally tween this 0→1. Defaults to 1 (no extra gating).
+   */
+  introProgress?: number;
+  /** Optional level-100% / all-complete celebration [0..1], decayed by the render loop (~2.5s). */
+  celebrateIntensity?: number;
 };
 
 export const dimensionState: DimensionState = {
@@ -29,9 +36,17 @@ export const dimensionState: DimensionState = {
   pointerY: 0,
   pulseIntensity: 0,
   pulseLevelIndex: 0,
+  introProgress: 1,
+  celebrateIntensity: 0,
 };
 
 export function triggerDimensionPulse(levelIndex: number) {
   dimensionState.pulseLevelIndex = Math.max(0, Math.min(2, levelIndex));
   dimensionState.pulseIntensity = 1;
+}
+
+/** Full "aurora corona" around the planet (level 100% or all steps complete). */
+export function triggerCelebration(levelIndex?: number) {
+  if (typeof levelIndex === "number") triggerDimensionPulse(levelIndex);
+  dimensionState.celebrateIntensity = 1;
 }

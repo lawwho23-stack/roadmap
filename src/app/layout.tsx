@@ -21,14 +21,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#040712" },
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#050a14" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f8fb" },
   ],
   width: "device-width",
   initialScale: 1,
 };
 
-const themeScript = `(function(){try{var s=localStorage.getItem("ac-theme");var d=s?s==="dark":true;document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";}catch(e){}})();`;
+const themeScript = `(function(){var r=document.documentElement;try{var s=localStorage.getItem("ac-theme");var d=s?s==="dark":true;r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";}catch(e){}try{if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: no-preference)").matches){r.setAttribute("data-intro","pending");setTimeout(function(){r.removeAttribute("data-intro")},2500);}}catch(e){}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

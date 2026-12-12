@@ -43,6 +43,8 @@ export type UiCopy = {
     title: string;
     subtitle: string;
     progressLabel: string;
+    altitudeLabel: string;
+    zones: [string, string, string];
   };
   hud: {
     levelShort: [string, string, string];
@@ -127,7 +129,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
       statLocal: "Saved On Device",
       ctaPrimary: "Enter Learning Dimension",
       ctaSecondary: "Browse All 13 Resources",
-      scrollCue: "Scroll down to enter the Learning Dimension",
+      scrollCue: "Scroll to rise through the aurora",
     },
     privacy: {
       badge: "Zero Tracking · Privacy First",
@@ -135,10 +137,12 @@ export const UI_COPY: Record<Language, UiCopy> = {
       full: "We don't collect your personal info or data — no sign-in, no tracking, no accounts. Your learning progress stays 100% locally on your device.",
     },
     warp: {
-      eyebrow: "Dimensional Shift · Entering Learning Realm",
+      eyebrow: "Aurora Passage · Rising into the Learning Realm",
       title: "3 Levels · 13 Steps · Structured Mastery",
       subtitle: "Follow each level step by step with personal notes and hand-picked sources.",
-      progressLabel: "Warp Transit",
+      progressLabel: "Ascent",
+      altitudeLabel: "Altitude",
+      zones: ["Troposphere", "Aurora zone · 100–300 km", "Orbit"],
     },
     hud: {
       levelShort: ["01 Foundations", "02 Stacks", "03 Agentic AI"],
@@ -200,7 +204,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
     },
     footer: {
       tagline: "AC · Agentic Coding Roadmap · Open Learning Dimension",
-      backToPortal: "Back to Portal",
+      backToPortal: "Back to the Sky",
       contactLabel: "Contact",
       contactHandle: "@lawwho26",
       contactUrl: "https://t.me/lawwho26",
@@ -214,7 +218,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
         subtitle: "Master coding agents, context hygiene, Skills, Hooks, MCP & UI craft.",
         estimatedTime: "1–2 weeks",
         difficultyRange: "Beginner",
-        dimensionLabel: "Sector 01 · Foundation Lattice",
+        dimensionLabel: "Sector 01 · Glacier Foundations",
         description:
           "Master how modern coding agents actually work—reading official Claude Code documentation, learning context & rules hygiene, setting up skills/hooks/MCP, and building high-craft apps instead of AI slop.",
         experienceNote:
@@ -227,7 +231,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
         subtitle: "Build real full-stack, mobile, system design & production deployment depth.",
         estimatedTime: "3–4 weeks",
         difficultyRange: "Intermediate",
-        dimensionLabel: "Sector 02 · Systems & Stacks",
+        dimensionLabel: "Sector 02 · Ocean of Stacks",
         description:
           "Build real software engineering depth behind your coding agents: full-stack Next.js & Supabase, production System Design, full-stack React Native with Neon & Drizzle, and Linux deployment/CI-CD security.",
         experienceNote:
@@ -240,7 +244,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
         subtitle: "Go under the hood of LLMs, engineering fundamentals & agentic design patterns.",
         estimatedTime: "4+ weeks (ongoing)",
         difficultyRange: "Intermediate → Advanced",
-        dimensionLabel: "Sector 03 · Agentic Singularity",
+        dimensionLabel: "Sector 03 · Aurora Singularity",
         description:
           "Go deep under the hood—building AI & LLM fundamentals from scratch, understanding Transformer/agent loops, strengthening core engineering rigor, and mastering formal Agentic AI design patterns.",
         experienceNote:
@@ -279,10 +283,12 @@ export const UI_COPY: Record<Language, UiCopy> = {
       full: "We don't collect your personal info data — အကောင့်ဖွင့်စရာမလို၊ tracking မရှိဘဲ သင့်ရဲ့ သင်ယူမှုတိုးတက်မှုကို သင့်စက်ထဲ (Local) မှာပဲ သိမ်းထားပေးပါတယ်။",
     },
     warp: {
-      eyebrow: "Dimensional Shift · သင်ယူမှုကမ္ဘာသို့ ကူးပြောင်းနေသည်",
+      eyebrow: "Aurora Passage · သင်ယူမှုကမ္ဘာသို့ ကူးပြောင်းနေသည်",
       title: "အဆင့် ၃ ဆင့် · သင်ခန်းစာ ၁၃ ခု · စနစ်တကျ လေ့လာရန်",
       subtitle: "အဆင့်တစ်ခုချင်းစီကို ကိုယ်ပိုင်မှတ်စုများနှင့် ရွေးချယ်ထားသော ရင်းမြစ်များဖြင့် လေ့လာပါ။",
       progressLabel: "ကူးပြောင်းမှု",
+      altitudeLabel: "အမြင့်",
+      zones: ["Troposphere", "Aurora zone · 100–300 km", "Orbit"],
     },
     hud: {
       levelShort: ["၀၁ အခြေခံများ", "၀၂ Web & Stacks", "၀၃ Agentic AI"],
@@ -358,7 +364,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
         subtitle: "Claude Code workflow၊ CLAUDE.md၊ Skills၊ Hooks၊ MCP နှင့် UI craft များကို ကျွမ်းကျင်စွာ အသုံးချခြင်း။",
         estimatedTime: "၁–၂ ပတ်",
         difficultyRange: "အခြေခံ",
-        dimensionLabel: "ကဏ္ဍ ၀၁ · Foundation Lattice",
+        dimensionLabel: "ကဏ္ဍ ၀၁ · Glacier Foundations",
         description:
           "ခေတ်သစ် coding agent တွေ ဘယ်လိုအလုပ်လုပ်လဲဆိုတာကို Claude Code official docs တွေကနေ စတင်လေ့လာပြီး context & rules hygiene၊ Skills/Hooks/MCP တပ်ဆင်ပုံနဲ့ AI slop မဟုတ်တဲ့ အရည်အသွေးမြင့် app တွေ တည်ဆောက်ပုံကို လေ့လာရမှာပါ။",
         experienceNote:
@@ -371,7 +377,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
         subtitle: "Next.js + Supabase၊ System Design၊ React Native + Neon & Drizzle နှင့် Deployment / CI-CD များ။",
         estimatedTime: "၃–၄ ပတ်",
         difficultyRange: "အလယ်အလတ်",
-        dimensionLabel: "ကဏ္ဍ ၀၂ · Systems & Stacks",
+        dimensionLabel: "ကဏ္ဍ ၀၂ · Ocean of Stacks",
         description:
           "Coding agent တွေရဲ့နောက်မှာ ခိုင်မာတဲ့ software engineering အခြေခံရှိဖို့ Next.js & Supabase full-stack၊ System Design၊ React Native (Neon + Drizzle) နဲ့ Linux server deployment/CI-CD လုံခြုံရေးတွေကို လေ့လာရမှာပါ။",
         experienceNote:
@@ -384,7 +390,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
         subtitle: "LLM နှင့် AI engineering အခြေခံများ၊ core engineering rigor နှင့် Agentic AI design pattern များ။",
         estimatedTime: "၄ ပတ်နှင့်အထက်",
         difficultyRange: "အလယ်အလတ် → အဆင့်မြင့်",
-        dimensionLabel: "ကဏ္ဍ ၀၃ · Agentic Singularity",
+        dimensionLabel: "ကဏ္ဍ ၀၃ · Aurora Singularity",
         description:
           "AI နဲ့ LLM တွေရဲ့ အတွင်းပိုင်း အလုပ်လုပ်ပုံကို from scratch တည်ဆောက်လေ့လာပြီး Transformer/agent loop တွေ၊ ခိုင်မာတဲ့ software engineering အခြေခံတွေနဲ့ Agentic AI design pattern တွေကို ကျွမ်းကျင်အောင် လေ့လာရမှာပါ။",
         experienceNote:

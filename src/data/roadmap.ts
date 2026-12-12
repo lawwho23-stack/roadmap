@@ -272,7 +272,7 @@ const RAW_LEVELS: RawLevelInput[] = [
     estimatedTime: "1–2 weeks",
     difficultyRange: "Beginner",
     accent: "mint",
-    dimensionLabel: "Sector 01 · Foundation Lattice",
+    dimensionLabel: "Sector 01 · Glacier Foundations",
     description:
       "Master how modern coding agents actually work—reading official Claude Code documentation, learning context & rules hygiene, setting up skills/hooks/MCP, and building high-craft apps instead of AI slop.",
     experienceNote:
@@ -331,7 +331,7 @@ const RAW_LEVELS: RawLevelInput[] = [
     estimatedTime: "3–4 weeks",
     difficultyRange: "Intermediate",
     accent: "indigo",
-    dimensionLabel: "Sector 02 · Systems & Stacks",
+    dimensionLabel: "Sector 02 · Ocean of Stacks",
     description:
       "Build real software engineering depth behind your coding agents: full-stack Next.js & Supabase, production System Design, full-stack React Native with Neon & Drizzle, and Linux deployment/CI-CD security.",
     experienceNote:
@@ -382,7 +382,7 @@ const RAW_LEVELS: RawLevelInput[] = [
     estimatedTime: "4+ weeks (ongoing)",
     difficultyRange: "Intermediate → Advanced",
     accent: "violet",
-    dimensionLabel: "Sector 03 · Agentic Singularity",
+    dimensionLabel: "Sector 03 · Aurora Singularity",
     description:
       "Go deep under the hood—building AI & LLM fundamentals from scratch, understanding Transformer/agent loops, strengthening core engineering rigor, and mastering formal Agentic AI design patterns.",
     experienceNote:

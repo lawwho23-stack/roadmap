@@ -1,1422 +1,879 @@
 import * as THREE from "three";
+import { SimplexNoise } from "three/examples/jsm/math/SimplexNoise.js";
+import {
+  buildForeground,
+  buildMotes,
+  buildOval,
+  buildRibbons,
+  buildRidge,
+  buildShellParticles,
+  buildStars,
+  createRng,
+  mergeTerrain,
+  placeCrystals,
+  type RibbonDef,
+} from "./aurora-geometry";
+import {
+  ATMO_FRAG,
+  ATMO_VERT,
+  BIOME_FRAG,
+  BIOME_VERT,
+  CRYSTAL_FRAG,
+  CRYSTAL_VERT,
+  MOTE_FRAG,
+  MOTE_VERT,
+  PLANET_FRAG,
+  PLANET_VERT,
+  RIBBON_FRAG,
+  RIBBON_VERT,
+  SKY_FRAG,
+  SKY_VERT,
+  STAR_FRAG,
+  STAR_VERT,
+  TERRAIN_FRAG,
+  TERRAIN_VERT,
+  WATER_FRAG,
+  WATER_VERT,
+} from "./aurora-shaders";
 import { dimensionState } from "./dimension-state";
 
+/**
+ * "Aurora Terra" background scene.
+ *
+ * Act I (hero)   — polar night over an icy fjord: aurora curtains, faceted ridges,
+ *                  mirror-like water, stars and drifting diamond dust.
+ * Act II (warp)  — the camera rises off the ridge, through the curtains, into orbit.
+ * Act III (realm)— a living planet; the biome of the active level (Glacier, Ocean &
+ *                  Boreal Forest, Aurora Crystal) turns to face the camera.
+ */
 export interface DimensionSceneOptions {
   isDark?: boolean;
   reducedMotion?: boolean;
 }
 
-interface UniversePalette {
-  bgLaunch: THREE.Color;
-  bgUniverse1: THREE.Color;
-  bgUniverse2: THREE.Color;
-  bgUniverse3: THREE.Color;
-  bgWarpTint: THREE.Color;
-  wormholeOuter: THREE.Color;
-  wormholeInner: THREE.Color;
-  blueAccent: THREE.Color;
-  indigoAccent: THREE.Color;
-  violetAccent: THREE.Color;
-  cyanGlow: THREE.Color;
-  goldGlow: THREE.Color;
-  fogDensity: number;
-  ambientIntensity: number;
-  keyIntensity: number;
-  emissiveScale: number;
-  splineOpacity: number;
+type Pair = readonly [dark: string, light: string];
+type Triple = readonly [string, string, string];
+
+const DEG = Math.PI / 180;
+const PLANET_RADIUS = 10;
+const HERO_POS = new THREE.Vector3(0, 1.6, 12);
+const HERO_PITCH = Math.atan2(5.4, 52);
+const END_POS = new THREE.Vector3(0, 34, -20);
+const END_PITCH = -28 * DEG;
+const LEVEL_LON = [0, 2.1, 4.2] as const;
+const FROZEN_TIME = 18.5;
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Colour uniforms lerped between the "Aurora Night" and "Arctic Day" themes. */
+const THEME_COLORS = {
+  skyZenith: ["#03060F", "#C9DEF1"],
+  skyMid: ["#071327", "#E6F0F8"],
+  skyHorizon: ["#0E2A3A", "#FBEFF4"],
+  skyGlow: ["#0C3A3A", "#FFE6EF"],
+  skyHaze: ["#1F8A6C", "#9ED9CB"],
+  skySun: ["#000000", "#FFE3EE"],
+  space: ["#02040A", "#DCE8F4"],
+  milky: ["#3A4C6A", "#000000"],
+  auroraLow: ["#4BF0A8", "#059669"],
+  auroraMid: ["#3FE0D0", "#0891B2"],
+  auroraHigh: ["#8B8CFF", "#6D5DF0"],
+  auroraTop: ["#FF9EC4", "#BE3A6E"],
+  rock: ["#050B16", "#8FAEC4"],
+  ice: ["#10223A", "#C3D9E8"],
+  snow: ["#B8D8E8", "#FFFFFF"],
+  skyLight: ["#2A4A5C", "#F2F8FC"],
+  groundLight: ["#04080F", "#AFC6D6"],
+  moonCol: ["#33507A", "#FFF2E8"],
+  rim: ["#1F9C78", "#5FB7D0"],
+  waterDeep: ["#030913", "#DCE9F2"],
+  waterSheen: ["#3FE0D0", "#FFFFFF"],
+  mote: ["#DFF6FF", "#7FA9C4"],
+  ice2: ["#BFE6F2", "#F4FBFF"],
+  iceCrack: ["#7FB8CC", "#A9CFE0"],
+  ocean: ["#06324A", "#7CC4E0"],
+  forest: ["#0C2A24", "#3F7A5E"],
+  coast: ["#6FE3FF", "#0891B2"],
+  crystalGround: ["#1A1236", "#9C8FD6"],
+  crystalGlow: ["#A99BFF", "#6D5DF0"],
+  crystalTip: ["#FF9EC4", "#BE3A6E"],
+  dawn: ["#FF9EC4", "#F3A6C4"],
+  atmo: ["#6FE3FF", "#8FD3F0"],
+} as const satisfies Record<string, Pair>;
+
+/** Colours that also depend on the active level (L1 / L2 / L3). */
+const LEVEL_COLORS = {
+  accent: [
+    ["#4BF0A8", "#6FE3FF", "#A99BFF"],
+    ["#047857", "#0369A1", "#5B45D6"],
+  ],
+  nebula: [
+    ["#0E3B33", "#0B2E45", "#2A1B4D"],
+    ["#CDE9DF", "#CBE1F1", "#DCD3F5"],
+  ],
+  ovalLow: [
+    ["#4BF0A8", "#6FE3FF", "#A99BFF"],
+    ["#059669", "#0369A1", "#5B45D6"],
+  ],
+  ovalMid: [
+    ["#3FE0D0", "#3FE0D0", "#8B8CFF"],
+    ["#0891B2", "#0891B2", "#6D5DF0"],
+  ],
+  ovalHigh: [
+    ["#8B8CFF", "#8B8CFF", "#FF9EC4"],
+    ["#6D5DF0", "#6D5DF0", "#BE3A6E"],
+  ],
+  biomeMote: [
+    ["#E6F7FF", "#6FE3FF", "#B9A8FF"],
+    ["#7FA9C4", "#0891B2", "#6D5DF0"],
+  ],
+} as const satisfies Record<string, readonly [Triple, Triple]>;
+
+/** Scalar settings per theme: [dark, light]. */
+const THEME_SCALARS = {
+  auroraIntensity: [1.0, 0.42],
+  hazeAmt: [0.28, 0.1],
+  sunAmt: [0, 1],
+  milky: [1, 0],
+  starOpacity: [1, 0],
+  waterAlpha: [0.64, 0.8],
+  moteOpacity: [0.5, 0.35],
+  nightLift: [0.025, 0.28],
+  atmoIntensity: [1.1, 0.55],
+  nebulaAmt: [0.9, 0.5],
+  centerDim: [0.5, 0.3],
+  exposure: [1.0, 0.98],
+  ovalIntensity: [1.0, 0.55],
+  biomeOpacity: [0.85, 0.5],
+} as const satisfies Record<string, readonly [number, number]>;
+
+type ThemeColorKey = keyof typeof THEME_COLORS;
+type LevelColorKey = keyof typeof LEVEL_COLORS;
+type ScalarKey = keyof typeof THEME_SCALARS;
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-const DARK_PALETTE: UniversePalette = {
-  bgLaunch: new THREE.Color("#040712"),
-  bgUniverse1: new THREE.Color("#04091a"),
-  bgUniverse2: new THREE.Color("#07071c"),
-  bgUniverse3: new THREE.Color("#0c061c"),
-  bgWarpTint: new THREE.Color("#0b1838"),
-  wormholeOuter: new THREE.Color("#38bdf8"),
-  wormholeInner: new THREE.Color("#818cf8"),
-  blueAccent: new THREE.Color("#38bdf8"),
-  indigoAccent: new THREE.Color("#818cf8"),
-  violetAccent: new THREE.Color("#c084fc"),
-  cyanGlow: new THREE.Color("#22d3ee"),
-  goldGlow: new THREE.Color("#fbbf24"),
-  fogDensity: 0.0082,
-  ambientIntensity: 0.8,
-  keyIntensity: 1.55,
-  emissiveScale: 1.0,
-  splineOpacity: 0.58,
-};
-
-const LIGHT_PALETTE: UniversePalette = {
-  bgLaunch: new THREE.Color("#f8fafc"),
-  bgUniverse1: new THREE.Color("#eef5fc"),
-  bgUniverse2: new THREE.Color("#f0f1fc"),
-  bgUniverse3: new THREE.Color("#f5f0fc"),
-  bgWarpTint: new THREE.Color("#e4effb"),
-  wormholeOuter: new THREE.Color("#0284c7"),
-  wormholeInner: new THREE.Color("#4f46e5"),
-  blueAccent: new THREE.Color("#0284c7"),
-  indigoAccent: new THREE.Color("#4f46e5"),
-  violetAccent: new THREE.Color("#7c3aed"),
-  cyanGlow: new THREE.Color("#0891b2"),
-  goldGlow: new THREE.Color("#d97706"),
-  fogDensity: 0.0068,
-  ambientIntensity: 1.4,
-  keyIntensity: 1.15,
-  emissiveScale: 0.42,
-  splineOpacity: 0.42,
-};
-
-interface ThrusterParticle {
-  age: number;
-  life: number;
-  speed: number;
-  spreadY: number;
-  spreadZ: number;
-  sizeSeed: number;
-  colorType: number; // 0 = cyan, 1 = amber, 2 = white-hot
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = clamp01((x - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
 }
 
-interface BurstParticle {
-  vx: number;
-  vy: number;
-  vz: number;
-  phase: number;
-  colorType: number;
+function damp(current: number, target: number, lambda: number, dt: number): number {
+  return current + (target - current) * (1 - Math.exp(-lambda * dt));
 }
 
-function clamp01(value: number): number {
-  return value < 0 ? 0 : value > 1 ? 1 : value;
+function wrapAngle(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
-function smoothstep(t: number): number {
-  const x = clamp01(t);
-  return x * x * (3 - 2 * x);
+function detectLowTier(): boolean {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  return (
+    window.innerWidth < 768 ||
+    coarse ||
+    (nav.hardwareConcurrency ?? 8) <= 4 ||
+    (nav.deviceMemory ?? 8) <= 4
+  );
 }
 
-function createGlowTexture(): THREE.CanvasTexture {
-  const size = 64;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    const center = size / 2;
-    const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
-    gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
-    gradient.addColorStop(0.25, "rgba(255, 255, 255, 0.78)");
-    gradient.addColorStop(0.6, "rgba(255, 255, 255, 0.2)");
-    gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, size, size);
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function createOceanPlanetTexture(): THREE.CanvasTexture {
-  const w = 512;
-  const h = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0.0, "#e0f2fe");
-    grad.addColorStop(0.14, "#7dd3fc");
-    grad.addColorStop(0.32, "#0284c7");
-    grad.addColorStop(0.52, "#0369a1");
-    grad.addColorStop(0.72, "#0ea5e9");
-    grad.addColorStop(0.88, "#bae6fd");
-    grad.addColorStop(1.0, "#f0f9ff");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    // Smooth atmospheric cloud bands
-    for (let i = 0; i < 24; i++) {
-      const y = (i / 24) * h;
-      const bandH = 4 + (i % 4) * 3.5;
-      const alpha = 0.08 + (i % 3) * 0.06;
-      ctx.fillStyle = i % 2 === 0 ? `rgba(224, 242, 254, ${alpha})` : `rgba(56, 189, 248, ${alpha})`;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      for (let x = 0; x <= w; x += 32) {
-        const wave = Math.sin((x / w) * Math.PI * 4 + i * 0.9) * 5;
-        ctx.lineTo(x, y + wave);
-      }
-      ctx.lineTo(w, y + bandH);
-      ctx.lineTo(0, y + bandH);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Soft swirling cloud ovals
-    for (let i = 0; i < 18; i++) {
-      const cx = ((i * 89) % w);
-      const cy = 34 + ((i * 53) % (h - 68));
-      const rx = 22 + (i % 5) * 12;
-      const ry = 5 + (i % 3) * 3;
-      ctx.fillStyle = "rgba(240, 249, 255, 0.22)";
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0.12, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function createIndigoPlanetTexture(): THREE.CanvasTexture {
-  const w = 512;
-  const h = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0.0, "#c7d2fe");
-    grad.addColorStop(0.18, "#818cf8");
-    grad.addColorStop(0.38, "#4338ca");
-    grad.addColorStop(0.55, "#312e81");
-    grad.addColorStop(0.75, "#6366f1");
-    grad.addColorStop(0.92, "#a5b4fc");
-    grad.addColorStop(1.0, "#e0e7ff");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    // Gas-giant latitude stripes
-    for (let i = 0; i < 28; i++) {
-      const y = (i / 28) * h;
-      const bandH = 3 + (i % 5) * 2.5;
-      const isLight = i % 3 === 0;
-      ctx.fillStyle = isLight ? "rgba(224, 231, 255, 0.18)" : "rgba(30, 27, 75, 0.18)";
-      ctx.fillRect(0, y, w, bandH);
-    }
-
-    // Subtle storm oval
-    ctx.fillStyle = "rgba(199, 210, 254, 0.28)";
-    ctx.beginPath();
-    ctx.ellipse(w * 0.62, h * 0.58, 34, 14, -0.06, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function createSaturnRingTexture(): THREE.CanvasTexture {
-  const size = 512;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    const cx = size / 2;
-    const cy = size / 2;
-    const outerR = size / 2;
-    const grad = ctx.createRadialGradient(cx, cy, outerR * 0.56, cx, cy, outerR);
-    grad.addColorStop(0.0, "rgba(165, 180, 252, 0.0)");
-    grad.addColorStop(0.12, "rgba(165, 180, 252, 0.55)");
-    grad.addColorStop(0.28, "rgba(129, 140, 248, 0.78)");
-    grad.addColorStop(0.42, "rgba(99, 102, 241, 0.22)");
-    grad.addColorStop(0.5, "rgba(199, 210, 254, 0.72)");
-    grad.addColorStop(0.68, "rgba(125, 211, 252, 0.52)");
-    grad.addColorStop(0.84, "rgba(165, 180, 252, 0.34)");
-    grad.addColorStop(1.0, "rgba(165, 180, 252, 0.0)");
-
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-/**
- * Removes solid black background connected to the image borders using a fast
- * 4-connected BFS (`max(r, g, b) <= 24`) with a 2px feathered alpha edge
- * so the subject renders with crisp transparency over both dark and light space.
- */
-function stripBlackBackground(ctx: CanvasRenderingContext2D, width: number, height: number): void {
-  const imageData = ctx.getImageData(0, 0, width, height);
-  const data = imageData.data;
-  const total = width * height;
-  const bgMask = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  const BLACK_THRESHOLD = 8;
-
-  const tryEnqueue = (idx: number) => {
-    if (bgMask[idx] !== 0) return;
-    const p = idx * 4;
-    const r = data[p];
-    const g = data[p + 1];
-    const b = data[p + 2];
-    const maxRgb = Math.max(r, g, b);
-    if (maxRgb <= BLACK_THRESHOLD && r + g + b <= 20) {
-      bgMask[idx] = 1;
-      queue[tail++] = idx;
-    }
-  };
-
-  // Seed BFS from all four border edges & corners
-  for (let x = 0; x < width; x++) {
-    tryEnqueue(x);
-    tryEnqueue((height - 1) * width + x);
-  }
-  for (let y = 1; y < height - 1; y++) {
-    tryEnqueue(y * width);
-    tryEnqueue(y * width + (width - 1));
-  }
-
-  // 4-connected flood fill
-  while (head < tail) {
-    const idx = queue[head++];
-    const x = idx % width;
-    const y = (idx - x) / width;
-
-    if (x > 0) tryEnqueue(idx - 1);
-    if (x < width - 1) tryEnqueue(idx + 1);
-    if (y > 0) tryEnqueue(idx - width);
-    if (y < height - 1) tryEnqueue(idx + width);
-  }
-
-  // Identify 2px feathered edge around the removed background
-  const edgeDist = new Uint8Array(total);
-  for (let y = 0; y < height; y++) {
-    const row = y * width;
-    for (let x = 0; x < width; x++) {
-      const idx = row + x;
-      if (bgMask[idx] === 1) continue;
-      if (
-        (x > 0 && bgMask[idx - 1] === 1) ||
-        (x < width - 1 && bgMask[idx + 1] === 1) ||
-        (y > 0 && bgMask[idx - width] === 1) ||
-        (y < height - 1 && bgMask[idx + width] === 1)
-      ) {
-        edgeDist[idx] = 1;
-      }
-    }
-  }
-
-  for (let y = 0; y < height; y++) {
-    const row = y * width;
-    for (let x = 0; x < width; x++) {
-      const idx = row + x;
-      if (bgMask[idx] === 1 || edgeDist[idx] === 1) continue;
-      if (
-        (x > 0 && edgeDist[idx - 1] === 1) ||
-        (x < width - 1 && edgeDist[idx + 1] === 1) ||
-        (y > 0 && edgeDist[idx - width] === 1) ||
-        (y < height - 1 && edgeDist[idx + width] === 1)
-      ) {
-        edgeDist[idx] = 2;
-      }
-    }
-  }
-
-  // Apply transparency & gentle 2px feathered alpha ramp (only softens near-black fringe, preserves dark clothing)
-  for (let idx = 0; idx < total; idx++) {
-    const p = idx * 4;
-    if (bgMask[idx] === 1) {
-      data[p + 3] = 0;
-    } else if (edgeDist[idx] === 1) {
-      const maxRgb = Math.max(data[p], data[p + 1], data[p + 2]);
-      if (maxRgb < 22) {
-        const lumaFactor = clamp01((maxRgb - BLACK_THRESHOLD) / 14);
-        data[p + 3] = Math.round(data[p + 3] * (0.25 + 0.75 * lumaFactor));
-      }
-    } else if (edgeDist[idx] === 2) {
-      const maxRgb = Math.max(data[p], data[p + 1], data[p + 2]);
-      if (maxRgb < 16) {
-        const lumaFactor = clamp01((maxRgb - BLACK_THRESHOLD) / 8);
-        data[p + 3] = Math.round(data[p + 3] * (0.72 + 0.28 * lumaFactor));
-      }
-    }
-  }
-
-  ctx.putImageData(imageData, 0, 0);
-}
-
-/**
- * Loads `/einstein-metallic.jpg` (if present) and removes its black background
- * via 4-connected border BFS with a 2px feathered alpha edge for crisp WebGL
- * transparency on both dark and light themes. Falls back to `/einstein-rocket.svg`.
- */
-function loadEinsteinTexture(): Promise<THREE.CanvasTexture> {
-  const loadImage = (src: string, removeBlackBg: boolean): Promise<THREE.CanvasTexture> =>
-    new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.decoding = "async";
-
-      img.onload = () => {
-        const size = 768;
-        const canvas = document.createElement("canvas");
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d", { willReadFrequently: removeBlackBg });
-        if (!ctx) {
-          reject(new Error("2D context unavailable for Einstein texture"));
-          return;
-        }
-
-        ctx.clearRect(0, 0, size, size);
-
-        // Preserve aspect ratio centered inside the 768x768 square plane
-        const natW = img.naturalWidth || size;
-        const natH = img.naturalHeight || size;
-        const scale = Math.min(size / natW, size / natH);
-        const drawW = Math.round(natW * scale);
-        const drawH = Math.round(natH * scale);
-        const offsetX = Math.floor((size - drawW) / 2);
-        const offsetY = Math.floor((size - drawH) / 2);
-
-        if (removeBlackBg) {
-          ctx.fillStyle = "#000000";
-          ctx.fillRect(0, 0, size, size);
-        }
-        ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-
-        if (removeBlackBg) {
-          stripBlackBackground(ctx, size, size);
-        }
-
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.minFilter = THREE.LinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.generateMipmaps = false;
-        texture.needsUpdate = true;
-        resolve(texture);
-      };
-
-      img.onerror = () => reject(new Error(`Failed to load ${src}`));
-      img.src = src;
-    });
-
-  return loadImage("/einstein-metallic.jpg", true).catch(() => loadImage("/einstein-rocket.svg", false));
-}
-
-const STARFIELD_VERTEX_SHADER = /* glsl */ `
-  attribute float aScale;
-  attribute float aPhase;
-  attribute vec3 aColorDark;
-  attribute vec3 aColorLight;
-
-  uniform float uTime;
-  uniform float uWarpBoost;
-  uniform float uPixelRatio;
-  uniform float uIsDark;
-
-  varying vec3 vColor;
-  varying float vAlpha;
-
-  void main() {
-    vec3 pos = position;
-
-    // Gentle drift that accelerates into hyperspace during the first-scroll jump
-    float zSpan = 185.0;
-    float zMin = -165.0;
-    float drift = uTime * (0.42 + uWarpBoost * 11.5) + aPhase * 14.0;
-    pos.z = mod(pos.z - zMin + drift, zSpan) + zMin;
-
-    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    float depth = max(-mvPosition.z, 1.0);
-
-    float twinkle = 0.68 + 0.32 * sin(uTime * (1.6 + aPhase * 1.4) + aPhase * 6.2831);
-    float boostSize = 1.0 + uWarpBoost * 0.75;
-
-    gl_PointSize = clamp((aScale * boostSize * uPixelRatio * 145.0) / depth, 1.4, 15.0);
-    gl_Position = projectionMatrix * mvPosition;
-
-    vColor = mix(aColorLight, aColorDark, uIsDark);
-    float distFade = smoothstep(150.0, 20.0, depth) * smoothstep(1.5, 6.5, depth);
-    float themeAlpha = mix(0.48, 0.92, uIsDark);
-    vAlpha = distFade * twinkle * themeAlpha * (1.0 + uWarpBoost * 0.45);
-  }
-`;
-
-const STARFIELD_FRAGMENT_SHADER = /* glsl */ `
-  varying vec3 vColor;
-  varying float vAlpha;
-
-  void main() {
-    vec2 uv = gl_PointCoord - vec2(0.5);
-    float d = length(uv);
-    if (d > 0.5) discard;
-
-    float core = smoothstep(0.5, 0.06, d);
-    float glow = pow(core, 1.7);
-    gl_FragColor = vec4(vColor, glow * vAlpha);
-  }
-`;
-
-const THRUSTER_VERTEX_SHADER = /* glsl */ `
-  attribute float aSize;
-  attribute float aAlpha;
-  attribute vec3 aColor;
-
-  uniform float uPixelRatio;
-
-  varying vec3 vColor;
-  varying float vAlpha;
-
-  void main() {
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    float depth = max(-mvPosition.z, 1.0);
-    gl_PointSize = clamp((aSize * uPixelRatio * 180.0) / depth, 1.5, 42.0);
-    gl_Position = projectionMatrix * mvPosition;
-    vColor = aColor;
-    vAlpha = aAlpha;
-  }
-`;
-
-const THRUSTER_FRAGMENT_SHADER = /* glsl */ `
-  varying vec3 vColor;
-  varying float vAlpha;
-
-  void main() {
-    vec2 uv = gl_PointCoord - vec2(0.5);
-    float d = length(uv);
-    if (d > 0.5) discard;
-    float soft = smoothstep(0.5, 0.02, d);
-    float glow = pow(soft, 1.55);
-    gl_FragColor = vec4(vColor, glow * vAlpha);
-  }
-`;
-
-const ATMOSPHERE_VERTEX_SHADER = /* glsl */ `
-  varying vec3 vNormal;
-  varying vec3 vViewDir;
-
-  void main() {
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    vNormal = normalize(normalMatrix * normal);
-    vViewDir = normalize(-mvPosition.xyz);
-    gl_Position = projectionMatrix * mvPosition;
-  }
-`;
-
-const ATMOSPHERE_FRAGMENT_SHADER = /* glsl */ `
-  uniform vec3 uColor;
-  uniform float uIntensity;
-
-  varying vec3 vNormal;
-  varying vec3 vViewDir;
-
-  void main() {
-    float fresnel = pow(1.0 - max(dot(vNormal, vViewDir), 0.0), 2.6);
-    gl_FragColor = vec4(uColor, fresnel * uIntensity);
-  }
-`;
+type Uniforms = Record<string, THREE.IUniform>;
 
 export class DimensionScene {
   private readonly renderer: THREE.WebGLRenderer;
-  private readonly scene: THREE.Scene;
+  private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
-  private readonly fog: THREE.FogExp2;
-  private readonly glowTexture: THREE.CanvasTexture;
-  private readonly oceanTexture: THREE.CanvasTexture;
-  private readonly indigoTexture: THREE.CanvasTexture;
-  private readonly saturnRingTexture: THREE.CanvasTexture;
-  private einsteinTexture: THREE.CanvasTexture | null = null;
+  private readonly lowTier: boolean;
+  private readonly dprCap: number;
 
-  private readonly ambientLight: THREE.AmbientLight;
-  private readonly keyLight: THREE.DirectionalLight;
-  private readonly rimLight: THREE.PointLight;
-
-  // Starfield & Hyperspace Streaks
-  private starfieldMaterial!: THREE.ShaderMaterial;
-  private warpStreakMaterial!: THREE.LineBasicMaterial;
-  private warpStreaks!: THREE.LineSegments;
-
-  // Einstein on his Rocket + 3D Thruster Trail + Boost Stardust
-  private readonly einsteinGroup = new THREE.Group();
-  private readonly einsteinRig = new THREE.Group();
-  private einsteinMesh!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  private einsteinGlowSprite!: THREE.Sprite;
-  private readonly thrusterCount = 104;
-  private readonly thrusterParticles: ThrusterParticle[] = [];
-  private thrusterPositions!: Float32Array;
-  private thrusterColors!: Float32Array;
-  private thrusterSizes!: Float32Array;
-  private thrusterAlphas!: Float32Array;
-  private thrusterGeo!: THREE.BufferGeometry;
-  private thrusterMaterial!: THREE.ShaderMaterial;
-
-  private readonly burstCount = 32;
-  private readonly burstParticles: BurstParticle[] = [];
-  private burstPositions!: Float32Array;
-  private burstColors!: Float32Array;
-  private burstSizes!: Float32Array;
-  private burstAlphas!: Float32Array;
-  private burstGeo!: THREE.BufferGeometry;
-  private burstMaterial!: THREE.ShaderMaterial;
-
-  // Act I/II — Cosmic Wormhole Ring
-  private readonly wormholeGroup = new THREE.Group();
-  private wormholeOuterRing!: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
-  private wormholeInnerRing!: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
-  private wormholeHalo!: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
-
-  // Act III — 3 Universes
-  private readonly universe1Group = new THREE.Group();
-  private u1Planet!: THREE.Mesh;
-  private u1AtmoMat!: THREE.ShaderMaterial;
-  private u1Moon!: THREE.Mesh;
-
-  private readonly universe2Group = new THREE.Group();
-  private u2Planet!: THREE.Mesh;
-  private u2AtmoMat!: THREE.ShaderMaterial;
-  private u2Ring!: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-  private u2Dust!: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
-
-  private readonly universe3Group = new THREE.Group();
-  private u3Core!: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
-  private u3CoreGlow!: THREE.Sprite;
-  private u3Galaxy!: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
-  private u3MoonA!: THREE.Mesh;
-  private u3MoonB!: THREE.Mesh;
-
-  // Delicate dotted cosmic flight trajectory spline
-  private trajectoryDotsMat!: THREE.PointsMaterial;
-  private trajectoryLineMat!: THREE.LineBasicMaterial;
-
-  // Camera paths
-  private readonly cameraPathCurve: THREE.CatmullRomCurve3;
-  private readonly cameraLookCurve: THREE.CatmullRomCurve3;
-
-  // Runtime state
   private isDark: boolean;
   private reducedMotion: boolean;
-  private palette: UniversePalette;
-  private viewportAspect = 16 / 9;
-  private rafId: number | null = null;
   private disposed = false;
-  private lastTimestamp = 0;
-  private elapsedTime = 0;
+  private rafId: number | null = null;
+  private width = 1;
+  private height = 1;
+  private aspect = 1;
+  private baseFov = 50;
+  private pixelRatio = 1;
 
-  // Smoothed state
+  // time / loop bookkeeping
+  private lastFrame = 0;
+  private lastRender = 0;
+  private lastInput = 0;
+  private elapsed = 0;
+  private introT = 0;
+  private staticSignature = "";
+  private needsStatic = true;
+  private lastScroll = -1;
+  private lastPointerX = 0;
+  private lastPointerY = 0;
+
+  // smoothed state
+  private themeMix: number;
+  private appliedThemeMix = -1;
+  private blendingDark: boolean | null = null;
   private smoothWarp = 0;
   private smoothRealm = 0;
-  private smoothPointerX = 0;
-  private smoothPointerY = 0;
-  private lastFov = 46;
-  private rocketBoost = 0;
-  private universePulses = [0, 0, 0];
+  private smoothPX = 0;
+  private smoothPY = 0;
+  private levelW = new THREE.Vector3(1, 0, 0);
+  private spin = 0;
+  private prevCamY = HERO_POS.y;
+  private stretch = 0;
+  private firstFrame = true;
 
-  // Scroll velocity tracking for smooth forward Z-surge
-  private prevScroll = 0;
-  private smoothScrollRate = 0;
-  private hasInitializedMotion = false;
+  // colours (uniform values are these exact Color instances)
+  private readonly darkColors = {} as Record<ThemeColorKey, THREE.Color>;
+  private readonly lightColors = {} as Record<ThemeColorKey, THREE.Color>;
+  private readonly col = {} as Record<ThemeColorKey, THREE.Color>;
+  private readonly levelSrc = {} as Record<LevelColorKey, THREE.Color[][]>;
+  private readonly lvl = {} as Record<LevelColorKey, THREE.Color>;
+  private readonly scalar = {} as Record<ScalarKey, number>;
+  private readonly tmpColor = new THREE.Color();
+  private readonly tmpColor2 = new THREE.Color();
 
-  // Scratch vectors & colors (zero allocations in rAF loop)
-  private readonly tmpBg = new THREE.Color();
-  private readonly tmpBgA = new THREE.Color();
-  private readonly tmpPos = new THREE.Vector3();
-  private readonly tmpLook = new THREE.Vector3();
-  private readonly tmpCurvePos = new THREE.Vector3();
-  private readonly tmpCurveLook = new THREE.Vector3();
-  private readonly tmpColorCyan = new THREE.Color("#22d3ee");
-  private readonly tmpColorAmber = new THREE.Color("#fbbf24");
-  private readonly tmpColorWhite = new THREE.Color("#ffffff");
+  // scene objects
+  private readonly sky: THREE.Mesh;
+  private readonly skyU: Uniforms;
+  private readonly stars: THREE.Points;
+  private readonly starU: Uniforms;
+  private readonly world = new THREE.Group();
+  private readonly terrainU: Uniforms;
+  private readonly waterU: Uniforms;
+  private readonly ribbons: THREE.Mesh;
+  private readonly ribbonMirror: THREE.Mesh;
+  private readonly ribbonU: Uniforms;
+  private readonly motes: THREE.Points;
+  private readonly moteU: Uniforms;
+
+  private readonly planetAnchor = new THREE.Group();
+  private readonly planetSpin = new THREE.Group();
+  private readonly planetU: Uniforms;
+  private readonly atmoU: Uniforms;
+  private readonly crystals: THREE.InstancedMesh;
+  private readonly crystalU: Uniforms;
+  private readonly oval: THREE.Mesh;
+  private readonly ovalU: Uniforms;
+  private readonly biomeU: Uniforms;
+  private readonly sparks: THREE.Points;
+  private readonly sparkU: Uniforms;
+  private readonly additiveMaterials: THREE.ShaderMaterial[] = [];
+
+  // planet layout (recomputed on resize)
+  private readonly planetPos = new THREE.Vector3();
+  private readonly planetInvQ = new THREE.Quaternion();
+  private readonly endQuat = new THREE.Quaternion();
+  private readonly sunDir = new THREE.Vector3();
+  private readonly biomeDirs = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
+  // scratch (zero allocations in the loop)
+  private readonly euler = new THREE.Euler(0, 0, 0, "YXZ");
+  private readonly qYaw = new THREE.Quaternion();
+  private readonly v1 = new THREE.Vector3();
+  private readonly v2 = new THREE.Vector3();
+  private readonly levelTarget = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement, options: DimensionSceneOptions = {}) {
     this.isDark = options.isDark ?? true;
     this.reducedMotion = options.reducedMotion ?? false;
-    this.palette = this.isDark ? DARK_PALETTE : LIGHT_PALETTE;
+    this.themeMix = this.isDark ? 1 : 0;
+    this.lowTier = detectLowTier();
+    this.dprCap = this.lowTier ? 1.25 : 1.75;
 
+    const dpr = Math.min(window.devicePixelRatio || 1, this.dprCap);
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: dpr < 1.5,
       alpha: false,
       powerPreference: "high-performance",
+      precision: this.lowTier ? "mediump" : "highp",
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = this.isDark ? 1.12 : 1.0;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.pixelRatio = dpr;
+    this.renderer.setPixelRatio(dpr);
 
-    const width = canvas.clientWidth || window.innerWidth || 1;
-    const height = canvas.clientHeight || window.innerHeight || 1;
-    this.viewportAspect = width / height;
-    this.renderer.setSize(width, height, false);
+    this.width = canvas.clientWidth || window.innerWidth || 1;
+    this.height = canvas.clientHeight || window.innerHeight || 1;
+    this.aspect = this.width / this.height;
+    this.baseFov = this.aspect < 0.8 ? 60 : 50;
+    this.renderer.setSize(this.width, this.height, false);
 
-    this.scene = new THREE.Scene();
-    this.scene.background = this.palette.bgLaunch.clone();
-    this.fog = new THREE.FogExp2(this.palette.bgLaunch.getHex(), this.palette.fogDensity);
-    this.scene.fog = this.fog;
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, this.aspect, 0.1, 2400);
+    this.camera.position.copy(HERO_POS);
+    this.endQuat.setFromEuler(this.euler.set(END_PITCH, 0, 0, "YXZ"));
 
-    this.camera = new THREE.PerspectiveCamera(46, this.viewportAspect, 0.1, 260);
-    this.camera.position.set(0, 0, 14);
-    this.camera.lookAt(0, 0, -4);
+    this.initColors();
+    const octaves = this.lowTier ? 3 : 4;
+    const rng = createRng(20261212);
+    const simplex = new SimplexNoise({ random: createRng(1337) });
+    const resolution = new THREE.Vector2(this.width * dpr, this.height * dpr);
 
-    // Clean cosmic lighting rig
-    this.ambientLight = new THREE.AmbientLight(0xdbeafe, this.palette.ambientIntensity);
-    this.scene.add(this.ambientLight);
-
-    this.keyLight = new THREE.DirectionalLight(0xf8fafc, this.palette.keyIntensity);
-    this.keyLight.position.set(10, 14, 18);
-    this.scene.add(this.keyLight);
-
-    this.rimLight = new THREE.PointLight(0x38bdf8, this.isDark ? 4.2 : 1.4, 90, 1.4);
-    this.rimLight.position.set(0, 4, -20);
-    this.scene.add(this.rimLight);
-
-    // Procedural textures
-    this.glowTexture = createGlowTexture();
-    this.oceanTexture = createOceanPlanetTexture();
-    this.indigoTexture = createIndigoPlanetTexture();
-    this.saturnRingTexture = createSaturnRingTexture();
-
-    // Smooth forward camera spline through Universes 01, 02, 03
-    // Starts at (0, 0, -24) for seamless continuity from Act II warp
-    this.cameraPathCurve = new THREE.CatmullRomCurve3(
-      [
-        new THREE.Vector3(0, 0, -24),
-        new THREE.Vector3(-0.35, 0.2, -36),
-        new THREE.Vector3(-0.15, -0.12, -76),
-        new THREE.Vector3(-0.3, 0.18, -116),
-      ],
-      false,
-      "catmullrom",
-      0.5,
+    /* ---------------------------------------------------------------- sky */
+    this.skyU = {
+      uZenith: { value: this.col.skyZenith },
+      uMid: { value: this.col.skyMid },
+      uHorizon: { value: this.col.skyHorizon },
+      uGlow: { value: this.col.skyGlow },
+      uHaze: { value: this.col.skyHaze },
+      uSun: { value: this.col.skySun },
+      uSpaceCol: { value: this.col.space },
+      uNebula: { value: this.lvl.nebula },
+      uMilkyCol: { value: this.col.milky },
+      uSpace: { value: 0 },
+      uTime: { value: 0 },
+      uHazeAmt: { value: 1 },
+      uSunAmt: { value: 0 },
+      uNebulaAmt: { value: 0 },
+      uMilky: { value: 1 },
+      uExposure: { value: 1 },
+    };
+    this.sky = new THREE.Mesh(
+      new THREE.SphereGeometry(1000, 48, 24),
+      new THREE.ShaderMaterial({
+        vertexShader: SKY_VERT,
+        fragmentShader: SKY_FRAG,
+        uniforms: this.skyU,
+        defines: { OCTAVES: octaves },
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: false,
+      }),
     );
+    this.sky.renderOrder = -100;
+    this.sky.frustumCulled = false;
+    this.scene.add(this.sky);
 
-    this.cameraLookCurve = new THREE.CatmullRomCurve3(
-      [
-        new THREE.Vector3(0, 0, -44),
-        new THREE.Vector3(0.55, 0.1, -58),
-        new THREE.Vector3(0.7, -0.06, -98),
-        new THREE.Vector3(0.55, 0.08, -138),
-      ],
-      false,
-      "catmullrom",
-      0.5,
-    );
-
-    this.buildStarfield();
-    this.buildWarpStreaks();
-    this.buildWormholeRing();
-    this.buildUniverses();
-    this.buildFlightTrajectory();
-    this.buildEinsteinRocket();
-
-    this.applyTheme();
-
-    // Load hand-drawn Einstein SVG texture asynchronously
-    loadEinsteinTexture()
-      .then((texture) => {
-        if (this.disposed) {
-          texture.dispose();
-          return;
-        }
-        this.einsteinTexture = texture;
-        this.einsteinMesh.material.map = texture;
-        this.einsteinMesh.material.needsUpdate = true;
-        this.einsteinMesh.visible = true;
-        if (this.reducedMotion) {
-          this.renderStaticFrame();
-        }
-      })
-      .catch(() => {
-        // Keep rocket trail & universe running gracefully if image fails
-      });
-
-    if (this.reducedMotion) {
-      this.renderStaticFrame();
-    } else {
-      this.startLoop();
-    }
-  }
-
-  private buildStarfield(): void {
-    const count = 1200;
-    const positions = new Float32Array(count * 3);
-    const scales = new Float32Array(count);
-    const phases = new Float32Array(count);
-    const colorsDark = new Float32Array(count * 3);
-    const colorsLight = new Float32Array(count * 3);
-
-    const darkPool = [
-      new THREE.Color("#f8fafc"),
-      new THREE.Color("#bae6fd"),
-      new THREE.Color("#c7d2fe"),
-      new THREE.Color("#e9d5ff"),
-      new THREE.Color("#38bdf8"),
-    ];
-    const lightPool = [
-      new THREE.Color("#0284c7"),
-      new THREE.Color("#4f46e5"),
-      new THREE.Color("#7c3aed"),
-      new THREE.Color("#64748b"),
-      new THREE.Color("#0891b2"),
-    ];
-
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const radius = 3.4 + Math.pow(Math.random(), 0.72) * 28.0;
-      const z = 20 - Math.random() * 185; // [20 .. -165]
-
-      positions[i * 3] = Math.cos(angle) * radius;
-      positions[i * 3 + 1] = Math.sin(angle) * radius;
-      positions[i * 3 + 2] = z;
-
-      scales[i] = 0.65 + Math.random() * 1.95;
-      phases[i] = Math.random();
-
-      const idx = i % darkPool.length;
-      const cd = darkPool[idx];
-      const cl = lightPool[idx];
-
-      colorsDark[i * 3] = cd.r;
-      colorsDark[i * 3 + 1] = cd.g;
-      colorsDark[i * 3 + 2] = cd.b;
-
-      colorsLight[i * 3] = cl.r;
-      colorsLight[i * 3 + 1] = cl.g;
-      colorsLight[i * 3 + 2] = cl.b;
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute("aScale", new THREE.BufferAttribute(scales, 1));
-    geometry.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
-    geometry.setAttribute("aColorDark", new THREE.BufferAttribute(colorsDark, 3));
-    geometry.setAttribute("aColorLight", new THREE.BufferAttribute(colorsLight, 3));
-
-    this.starfieldMaterial = new THREE.ShaderMaterial({
-      vertexShader: STARFIELD_VERTEX_SHADER,
-      fragmentShader: STARFIELD_FRAGMENT_SHADER,
-      uniforms: {
-        uTime: { value: 0 },
-        uWarpBoost: { value: 0 },
-        uPixelRatio: { value: this.renderer.getPixelRatio() },
-        uIsDark: { value: this.isDark ? 1 : 0 },
-      },
+    /* -------------------------------------------------------------- stars */
+    this.starU = {
+      uTime: { value: 0 },
+      uPixelRatio: { value: dpr },
+      uHorizonCut: { value: 1 },
+      uSizeBoost: { value: 0 },
+      uOpacity: { value: 1 },
+    };
+    const starMat = new THREE.ShaderMaterial({
+      vertexShader: STAR_VERT,
+      fragmentShader: STAR_FRAG,
+      uniforms: this.starU,
       transparent: true,
       depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
+    this.additiveMaterials.push(starMat);
+    this.stars = new THREE.Points(buildStars(this.lowTier ? 600 : 1500, 900, rng), starMat);
+    this.stars.frustumCulled = false;
+    this.stars.renderOrder = 3;
+    this.scene.add(this.stars);
 
-    const points = new THREE.Points(geometry, this.starfieldMaterial);
-    points.frustumCulled = false;
-    this.scene.add(points);
-  }
-
-  private buildWarpStreaks(): void {
-    const streakCount = 110;
-    const positions = new Float32Array(streakCount * 6);
-
-    for (let i = 0; i < streakCount; i++) {
-      const angle = (i / streakCount) * Math.PI * 2 + Math.random() * 0.2;
-      const radius = 3.2 + Math.random() * 11.5;
-      const x = Math.cos(angle) * radius;
-      const y = Math.sin(angle) * radius;
-      const zStart = 12 - Math.random() * 64;
-      const length = 2.6 + Math.random() * 5.2;
-
-      const base = i * 6;
-      positions[base] = x;
-      positions[base + 1] = y;
-      positions[base + 2] = zStart;
-      positions[base + 3] = x;
-      positions[base + 4] = y;
-      positions[base + 5] = zStart - length;
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-
-    this.warpStreakMaterial = new THREE.LineBasicMaterial({
-      color: this.palette.cyanGlow,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-
-    this.warpStreaks = new THREE.LineSegments(geo, this.warpStreakMaterial);
-    this.scene.add(this.warpStreaks);
-  }
-
-  private buildWormholeRing(): void {
-    this.wormholeGroup.position.set(0, 0, -12);
-    this.scene.add(this.wormholeGroup);
-
-    const outerGeo = new THREE.TorusGeometry(4.6, 0.055, 16, 96);
-    const outerMat = new THREE.MeshBasicMaterial({
-      color: this.palette.wormholeOuter,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    this.wormholeOuterRing = new THREE.Mesh(outerGeo, outerMat);
-    this.wormholeGroup.add(this.wormholeOuterRing);
-
-    const innerGeo = new THREE.TorusGeometry(3.85, 0.032, 12, 84);
-    const innerMat = new THREE.MeshBasicMaterial({
-      color: this.palette.wormholeInner,
-      transparent: true,
-      opacity: 0.56,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    this.wormholeInnerRing = new THREE.Mesh(innerGeo, innerMat);
-    this.wormholeInnerRing.rotation.set(0.18, -0.14, 0);
-    this.wormholeGroup.add(this.wormholeInnerRing);
-
-    // Subtle cosmic stardust halo around the Wormhole Ring
-    const haloCount = 120;
-    const haloPos = new Float32Array(haloCount * 3);
-    for (let i = 0; i < haloCount; i++) {
-      const a = (i / haloCount) * Math.PI * 2 + Math.random() * 0.12;
-      const r = 4.2 + Math.random() * 1.15;
-      haloPos[i * 3] = Math.cos(a) * r;
-      haloPos[i * 3 + 1] = Math.sin(a) * r;
-      haloPos[i * 3 + 2] = (Math.random() - 0.5) * 0.9;
-    }
-
-    const haloGeo = new THREE.BufferGeometry();
-    haloGeo.setAttribute("position", new THREE.BufferAttribute(haloPos, 3));
-
-    const haloMat = new THREE.PointsMaterial({
-      size: 0.24,
-      map: this.glowTexture,
-      color: this.palette.wormholeOuter,
-      transparent: true,
-      opacity: 0.75,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    this.wormholeHalo = new THREE.Points(haloGeo, haloMat);
-    this.wormholeGroup.add(this.wormholeHalo);
-  }
-
-  private buildUniverses(): void {
-    // ── Universe 01 (z = -42, Right side): Cosmic Blue Ice / Ocean Planet + Orbiting Moon
-    this.universe1Group.position.set(6.2, 0.4, -42);
-    this.scene.add(this.universe1Group);
-
-    const u1PlanetGeo = new THREE.SphereGeometry(2.65, 48, 36);
-    const u1PlanetMat = new THREE.MeshStandardMaterial({
-      map: this.oceanTexture,
-      roughness: 0.58,
-      metalness: 0.08,
-    });
-    this.u1Planet = new THREE.Mesh(u1PlanetGeo, u1PlanetMat);
-    this.u1Planet.rotation.z = 0.22;
-    this.universe1Group.add(this.u1Planet);
-
-    this.u1AtmoMat = new THREE.ShaderMaterial({
-      vertexShader: ATMOSPHERE_VERTEX_SHADER,
-      fragmentShader: ATMOSPHERE_FRAGMENT_SHADER,
-      uniforms: {
-        uColor: { value: this.palette.blueAccent.clone() },
-        uIntensity: { value: 0.75 },
-      },
-      transparent: true,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    const u1Atmo = new THREE.Mesh(new THREE.SphereGeometry(2.96, 36, 28), this.u1AtmoMat);
-    this.universe1Group.add(u1Atmo);
-
-    const u1MoonMat = new THREE.MeshStandardMaterial({
-      color: 0xe0f2fe,
-      roughness: 0.72,
-      metalness: 0.05,
-    });
-    this.u1Moon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), u1MoonMat);
-    this.universe1Group.add(this.u1Moon);
-
-    // ── Universe 02 (z = -85, Right side): Nebula Indigo Ringed Saturn-Style Planet
-    this.universe2Group.position.set(6.8, -0.25, -85);
-    this.scene.add(this.universe2Group);
-
-    const u2PlanetGeo = new THREE.SphereGeometry(2.45, 48, 36);
-    const u2PlanetMat = new THREE.MeshStandardMaterial({
-      map: this.indigoTexture,
-      roughness: 0.62,
-      metalness: 0.1,
-    });
-    this.u2Planet = new THREE.Mesh(u2PlanetGeo, u2PlanetMat);
-    this.u2Planet.rotation.z = -0.28;
-    this.universe2Group.add(this.u2Planet);
-
-    this.u2AtmoMat = new THREE.ShaderMaterial({
-      vertexShader: ATMOSPHERE_VERTEX_SHADER,
-      fragmentShader: ATMOSPHERE_FRAGMENT_SHADER,
-      uniforms: {
-        uColor: { value: this.palette.indigoAccent.clone() },
-        uIntensity: { value: 0.68 },
-      },
-      transparent: true,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    const u2Atmo = new THREE.Mesh(new THREE.SphereGeometry(2.74, 36, 28), this.u2AtmoMat);
-    this.universe2Group.add(u2Atmo);
-
-    const ringGeo = new THREE.RingGeometry(3.15, 5.15, 72);
-    // Planar UVs so the radial canvas texture maps cleanly across the ring
-    const ringPos = ringGeo.attributes.position;
-    const ringUv = ringGeo.attributes.uv;
-    for (let i = 0; i < ringPos.count; i++) {
-      const x = ringPos.getX(i);
-      const y = ringPos.getY(i);
-      ringUv.setXY(i, x / 10.3 + 0.5, y / 10.3 + 0.5);
-    }
-
-    const ringMat = new THREE.MeshBasicMaterial({
-      map: this.saturnRingTexture,
+    /* ------------------------------------------------------------ terrain */
+    this.terrainU = {
+      uRock: { value: this.col.rock },
+      uIce: { value: this.col.ice },
+      uSnow: { value: this.col.snow },
+      uSkyLight: { value: this.col.skyLight },
+      uGroundLight: { value: this.col.groundLight },
+      uMoonDir: { value: new THREE.Vector3(0.55, 0.6, 0.35).normalize() },
+      uMoonCol: { value: this.col.moonCol },
+      uRimCol: { value: this.col.rim },
+      uFogCol: { value: new THREE.Color() },
+      uCamPos: { value: this.camera.position },
+      uFogNear: { value: 40 },
+      uFogFar: { value: 300 },
+      uWorldFade: { value: 1 },
+    };
+    const terrainMat = new THREE.ShaderMaterial({
+      vertexShader: TERRAIN_VERT,
+      fragmentShader: TERRAIN_FRAG,
+      uniforms: this.terrainU,
       side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
-    this.u2Ring = new THREE.Mesh(ringGeo, ringMat);
-    this.u2Ring.rotation.set(Math.PI * 0.41, 0.22, -0.24);
-    this.universe2Group.add(this.u2Ring);
-
-    // Drifting ring-plane starlight/asteroid dust
-    const dustCount = 96;
-    const dustPos = new Float32Array(dustCount * 3);
-    for (let i = 0; i < dustCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 3.3 + Math.random() * 2.4;
-      dustPos[i * 3] = Math.cos(a) * r;
-      dustPos[i * 3 + 1] = (Math.random() - 0.5) * 0.45;
-      dustPos[i * 3 + 2] = Math.sin(a) * r;
+    const lo = this.lowTier;
+    const nearGeo = mergeTerrain([
+      buildRidge(simplex, {
+        width: 300, depth: 50, segX: lo ? 70 : 150, segZ: lo ? 12 : 26,
+        height: 13, seed: 3.1, z: -62, channel: 22, freq: 0.022,
+      }),
+      buildForeground(simplex, lo ? 50 : 110, lo ? 8 : 16),
+    ]);
+    const midGeo = buildRidge(simplex, {
+      width: 440, depth: 70, segX: lo ? 64 : 140, segZ: lo ? 10 : 22,
+      height: 24, seed: 8.4, z: -120, channel: 15, freq: 0.016,
+    });
+    const farGeo = buildRidge(simplex, {
+      width: 640, depth: 90, segX: lo ? 56 : 120, segZ: lo ? 8 : 16,
+      height: 38, seed: 15.2, z: -190, channel: 0, freq: 0.011,
+    });
+    for (const geo of [nearGeo, midGeo, farGeo]) {
+      this.world.add(new THREE.Mesh(geo, terrainMat));
     }
-    const dustGeo = new THREE.BufferGeometry();
-    dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
-    const dustMat = new THREE.PointsMaterial({
-      size: 0.16,
-      map: this.glowTexture,
-      color: this.palette.indigoAccent,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    this.u2Dust = new THREE.Points(dustGeo, dustMat);
-    this.u2Dust.rotation.set(0.32, 0.2, -0.24);
-    this.universe2Group.add(this.u2Dust);
-
-    // ── Universe 03 (z = -128, Right side): Starlight Violet Spiral Galaxy / Pulsar Star
-    this.universe3Group.position.set(6.4, 0.35, -128);
-    this.scene.add(this.universe3Group);
-
-    const coreMat = new THREE.MeshBasicMaterial({
-      color: 0xf5f3ff,
-      transparent: true,
-      opacity: 0.95,
-    });
-    this.u3Core = new THREE.Mesh(new THREE.SphereGeometry(0.88, 32, 24), coreMat);
-    this.universe3Group.add(this.u3Core);
-
-    const coreGlowMat = new THREE.SpriteMaterial({
-      map: this.glowTexture,
-      color: this.palette.violetAccent,
-      transparent: true,
-      opacity: 0.88,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    this.u3CoreGlow = new THREE.Sprite(coreGlowMat);
-    this.u3CoreGlow.scale.set(5.4, 5.4, 1);
-    this.universe3Group.add(this.u3CoreGlow);
-
-    // Logarithmic 3-arm spiral galaxy
-    const galaxyCount = 720;
-    const gPos = new Float32Array(galaxyCount * 3);
-    const gCol = new Float32Array(galaxyCount * 3);
-    const cInner = new THREE.Color("#fde68a");
-    const cMid = new THREE.Color("#c084fc");
-    const cOuter = new THREE.Color("#38bdf8");
-    const tmpC = new THREE.Color();
-
-    for (let i = 0; i < galaxyCount; i++) {
-      const arm = i % 3;
-      const frac = Math.pow(Math.random(), 0.78);
-      const radius = 0.85 + frac * 4.9;
-      const spinAngle = radius * 0.95 + (arm / 3) * Math.PI * 2;
-      const scatter = (1 - frac * 0.35) * 0.55;
-
-      gPos[i * 3] = Math.cos(spinAngle) * radius + (Math.random() - 0.5) * scatter;
-      gPos[i * 3 + 1] = (Math.random() - 0.5) * (0.42 * (1 - frac * 0.5));
-      gPos[i * 3 + 2] = Math.sin(spinAngle) * radius + (Math.random() - 0.5) * scatter;
-
-      if (frac < 0.45) {
-        tmpC.lerpColors(cInner, cMid, frac / 0.45);
-      } else {
-        tmpC.lerpColors(cMid, cOuter, (frac - 0.45) / 0.55);
-      }
-      gCol[i * 3] = tmpC.r;
-      gCol[i * 3 + 1] = tmpC.g;
-      gCol[i * 3 + 2] = tmpC.b;
+    for (const geo of [nearGeo, midGeo]) {
+      const mirror = new THREE.Mesh(geo, terrainMat);
+      mirror.scale.y = -1;
+      this.world.add(mirror);
     }
 
-    const galaxyGeo = new THREE.BufferGeometry();
-    galaxyGeo.setAttribute("position", new THREE.BufferAttribute(gPos, 3));
-    galaxyGeo.setAttribute("color", new THREE.BufferAttribute(gCol, 3));
-
-    const galaxyMat = new THREE.PointsMaterial({
-      size: 0.22,
-      map: this.glowTexture,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.88,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    this.u3Galaxy = new THREE.Points(galaxyGeo, galaxyMat);
-    this.u3Galaxy.rotation.set(0.58, 0.15, -0.35);
-    this.universe3Group.add(this.u3Galaxy);
-
-    // Twin orbiting moons
-    const moonAMat = new THREE.MeshStandardMaterial({
-      color: 0xe9d5ff,
-      emissive: 0x9333ea,
-      emissiveIntensity: 0.35,
-      roughness: 0.45,
-    });
-    const moonBMat = new THREE.MeshStandardMaterial({
-      color: 0xbae6fd,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.35,
-      roughness: 0.45,
-    });
-    this.u3MoonA = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), moonAMat);
-    this.u3MoonB = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 16), moonBMat);
-    this.universe3Group.add(this.u3MoonA, this.u3MoonB);
-  }
-
-  private buildFlightTrajectory(): void {
-    const curve = new THREE.CatmullRomCurve3(
-      [
-        new THREE.Vector3(-3.9, -0.35, 4),
-        new THREE.Vector3(-2.8, -0.45, -12),
-        new THREE.Vector3(-3.6, -0.4, -42),
-        new THREE.Vector3(-3.3, -0.48, -64),
-        new THREE.Vector3(-3.7, -0.42, -85),
-        new THREE.Vector3(-3.3, -0.46, -106),
-        new THREE.Vector3(-3.6, -0.38, -128),
-        new THREE.Vector3(-3.4, -0.32, -148),
-      ],
-      false,
-      "catmullrom",
-      0.5,
+    /* -------------------------------------------------------------- water */
+    this.waterU = {
+      uDeep: { value: this.col.waterDeep },
+      uFogCol: { value: this.terrainU.uFogCol.value },
+      uSheen: { value: this.col.waterSheen },
+      uCamPos: { value: this.camera.position },
+      uTime: { value: 0 },
+      uBaseAlpha: { value: 0.64 },
+      uWorldFade: { value: 1 },
+    };
+    const waterGeo = new THREE.PlaneGeometry(1000, 420, 1, 1);
+    waterGeo.rotateX(-Math.PI / 2);
+    const water = new THREE.Mesh(
+      waterGeo,
+      new THREE.ShaderMaterial({
+        vertexShader: WATER_VERT,
+        fragmentShader: WATER_FRAG,
+        uniforms: this.waterU,
+        defines: { OCTAVES: 1 },
+        transparent: true,
+        depthWrite: false,
+      }),
     );
+    water.position.set(0, 0, -190);
+    water.renderOrder = 2;
+    this.world.add(water);
 
-    const dotCount = 210;
-    const points = curve.getPoints(dotCount);
-    const dotGeo = new THREE.BufferGeometry().setFromPoints(points);
-
-    this.trajectoryDotsMat = new THREE.PointsMaterial({
-      size: 0.18,
-      map: this.glowTexture,
-      color: this.palette.cyanGlow,
-      transparent: true,
-      opacity: this.palette.splineOpacity,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    this.scene.add(new THREE.Points(dotGeo, this.trajectoryDotsMat));
-
-    const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(120));
-    this.trajectoryLineMat = new THREE.LineBasicMaterial({
-      color: this.palette.indigoAccent,
-      transparent: true,
-      opacity: this.palette.splineOpacity * 0.34,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    this.scene.add(new THREE.Line(lineGeo, this.trajectoryLineMat));
-  }
-
-  private buildEinsteinRocket(): void {
-    this.scene.add(this.einsteinGroup);
-    // YXZ order: local Z spin/pitch happens in rocket's own plane, then Y heading turns nose right (0) or left (PI)
-    this.einsteinRig.rotation.order = "YXZ";
-    this.einsteinGroup.add(this.einsteinRig);
-
-    // Subtle cosmic aura behind Einstein's rocket
-    const glowMat = new THREE.SpriteMaterial({
-      map: this.glowTexture,
-      color: this.palette.cyanGlow,
-      transparent: true,
-      opacity: 0.24,
-      depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    this.einsteinGlowSprite = new THREE.Sprite(glowMat);
-    this.einsteinGlowSprite.scale.set(4.6, 4.6, 1);
-    this.einsteinGlowSprite.position.set(-0.2, -0.25, -0.2);
-    this.einsteinRig.add(this.einsteinGlowSprite);
-
-    // Einstein on his Rocket billboard plane
-    const planeGeo = new THREE.PlaneGeometry(4.1, 4.1);
-    const planeMat = new THREE.MeshBasicMaterial({
+    /* ------------------------------------------------------------ aurora */
+    this.ribbonU = {
+      uTime: { value: 0 },
+      uAmp: { value: 2.4 },
+      uNearBoost: { value: 0.6 },
+      uSpread: { value: 0 },
+      uIntensity: { value: 1 },
+      uCenterDim: { value: 0.5 },
+      uResolution: { value: resolution },
+      uLow: { value: this.col.auroraLow },
+      uMid: { value: this.col.auroraMid },
+      uHigh: { value: this.col.auroraHigh },
+      uTop: { value: this.col.auroraTop },
+    };
+    const ribbonMat = new THREE.ShaderMaterial({
+      vertexShader: RIBBON_VERT,
+      fragmentShader: RIBBON_FRAG,
+      uniforms: this.ribbonU,
+      defines: { OCTAVES: octaves },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    this.einsteinMesh = new THREE.Mesh(planeGeo, planeMat);
-    this.einsteinMesh.visible = false; // Shown once SVG canvas texture is ready
-    this.einsteinMesh.renderOrder = 4;
-    this.einsteinRig.add(this.einsteinMesh);
+    this.additiveMaterials.push(ribbonMat);
+    const ribbonGeo = buildRibbons(this.ribbonDefs(), lo ? 90 : 160, lo ? 10 : 22);
+    this.ribbons = new THREE.Mesh(ribbonGeo, ribbonMat);
+    this.ribbons.renderOrder = 4;
+    this.ribbons.frustumCulled = false;
+    this.ribbonMirror = new THREE.Mesh(ribbonGeo, ribbonMat);
+    this.ribbonMirror.scale.y = -1;
+    this.ribbonMirror.renderOrder = 1;
+    this.ribbonMirror.frustumCulled = false;
+    this.world.add(this.ribbons, this.ribbonMirror);
+    this.scene.add(this.world);
 
-    // Dynamic 3D Rocket Thruster Particle Trail (104 particles emitting from rear nozzle)
-    this.thrusterPositions = new Float32Array(this.thrusterCount * 3);
-    this.thrusterColors = new Float32Array(this.thrusterCount * 3);
-    this.thrusterSizes = new Float32Array(this.thrusterCount);
-    this.thrusterAlphas = new Float32Array(this.thrusterCount);
-
-    for (let i = 0; i < this.thrusterCount; i++) {
-      const life = 0.32 + Math.random() * 0.45;
-      this.thrusterParticles.push({
-        age: Math.random() * life,
-        life,
-        speed: 3.4 + Math.random() * 2.8,
-        spreadY: (Math.random() - 0.5) * 0.42,
-        spreadZ: (Math.random() - 0.5) * 0.42,
-        sizeSeed: 0.16 + Math.random() * 0.24,
-        colorType: i % 5 === 0 ? 2 : i % 3 === 0 ? 1 : 0,
-      });
-    }
-
-    this.thrusterGeo = new THREE.BufferGeometry();
-    this.thrusterGeo.setAttribute("position", new THREE.BufferAttribute(this.thrusterPositions, 3));
-    this.thrusterGeo.setAttribute("aColor", new THREE.BufferAttribute(this.thrusterColors, 3));
-    this.thrusterGeo.setAttribute("aSize", new THREE.BufferAttribute(this.thrusterSizes, 1));
-    this.thrusterGeo.setAttribute("aAlpha", new THREE.BufferAttribute(this.thrusterAlphas, 1));
-
-    this.thrusterMaterial = new THREE.ShaderMaterial({
-      vertexShader: THRUSTER_VERTEX_SHADER,
-      fragmentShader: THRUSTER_FRAGMENT_SHADER,
-      uniforms: {
-        uPixelRatio: { value: this.renderer.getPixelRatio() },
-      },
+    /* ------------------------------------------------------------- motes */
+    const box = new THREE.Vector3(52, 34, 52);
+    this.moteU = {
+      uTime: { value: 0 },
+      uPixelRatio: { value: dpr },
+      uStretch: { value: 0 },
+      uCamPos: { value: this.camera.position },
+      uBox: { value: box },
+      uColor: { value: this.col.mote },
+      uOpacity: { value: 0.5 },
+    };
+    const moteMat = new THREE.ShaderMaterial({
+      vertexShader: MOTE_VERT,
+      fragmentShader: MOTE_FRAG,
+      uniforms: this.moteU,
       transparent: true,
       depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
+    this.additiveMaterials.push(moteMat);
+    this.motes = new THREE.Points(buildMotes(lo ? 120 : 350, box, rng), moteMat);
+    this.motes.frustumCulled = false;
+    this.motes.renderOrder = 5;
+    this.scene.add(this.motes);
 
-    const thrusterPoints = new THREE.Points(this.thrusterGeo, this.thrusterMaterial);
-    thrusterPoints.frustumCulled = false;
-    thrusterPoints.renderOrder = 3;
-    this.einsteinRig.add(thrusterPoints);
+    /* ------------------------------------------------------------ planet */
+    this.planetU = {
+      uSunDir: { value: this.sunDir },
+      uCamPos: { value: this.camera.position },
+      uD0: { value: this.biomeDirs[0] },
+      uD1: { value: this.biomeDirs[1] },
+      uD2: { value: this.biomeDirs[2] },
+      uIce: { value: this.col.ice2 },
+      uIceCrack: { value: this.col.iceCrack },
+      uOcean: { value: this.col.ocean },
+      uForest: { value: this.col.forest },
+      uCoast: { value: this.col.coast },
+      uCrystalGround: { value: this.col.crystalGround },
+      uCrystalGlow: { value: this.col.crystalGlow },
+      uDawn: { value: this.col.dawn },
+      uAtmo: { value: this.col.atmo },
+      uPulseCol: { value: new THREE.Color() },
+      uPulseDir: { value: new THREE.Vector3(0, 1, 0) },
+      uPulse: { value: 0 },
+      uFade: { value: 0 },
+      uTime: { value: 0 },
+      uNightLift: { value: 0.03 },
+      uFocus: { value: this.levelW },
+    };
+    const planet = new THREE.Mesh(
+      new THREE.SphereGeometry(PLANET_RADIUS, lo ? 64 : 112, lo ? 48 : 80),
+      new THREE.ShaderMaterial({
+        vertexShader: PLANET_VERT,
+        fragmentShader: PLANET_FRAG,
+        uniforms: this.planetU,
+        defines: { OCTAVES: lo ? 3 : 5 },
+        transparent: true,
+      }),
+    );
+    planet.renderOrder = 10;
+    this.planetSpin.add(planet);
 
-    // Step-completion golden-cyan stardust burst around Einstein
-    this.burstPositions = new Float32Array(this.burstCount * 3);
-    this.burstColors = new Float32Array(this.burstCount * 3);
-    this.burstSizes = new Float32Array(this.burstCount);
-    this.burstAlphas = new Float32Array(this.burstCount);
+    this.crystalU = {
+      uBase: { value: this.col.crystalGround },
+      uGlow: { value: this.col.crystalGlow },
+      uTip: { value: this.col.crystalTip },
+      uSunDir: { value: this.sunDir },
+      uBoost: { value: 0 },
+      uFade: { value: 0 },
+    };
+    const crystalGeo = new THREE.ConeGeometry(1, 1, 5, 1);
+    crystalGeo.translate(0, 0.5, 0);
+    this.crystals = new THREE.InstancedMesh(
+      crystalGeo,
+      new THREE.ShaderMaterial({
+        vertexShader: CRYSTAL_VERT,
+        fragmentShader: CRYSTAL_FRAG,
+        uniforms: this.crystalU,
+        transparent: true,
+      }),
+      lo ? 30 : 60,
+    );
+    this.crystals.renderOrder = 11;
+    this.crystals.frustumCulled = false;
+    this.planetSpin.add(this.crystals);
 
-    for (let i = 0; i < this.burstCount; i++) {
-      const theta = (i / this.burstCount) * Math.PI * 2 + Math.random() * 0.2;
-      const phi = (Math.random() - 0.5) * 0.9;
-      const speed = 1.6 + Math.random() * 1.9;
-      this.burstParticles.push({
-        vx: Math.cos(theta) * Math.cos(phi) * speed,
-        vy: Math.sin(theta) * Math.cos(phi) * speed,
-        vz: Math.sin(phi) * speed * 0.6,
-        phase: Math.random(),
-        colorType: i % 2,
-      });
-    }
-
-    this.burstGeo = new THREE.BufferGeometry();
-    this.burstGeo.setAttribute("position", new THREE.BufferAttribute(this.burstPositions, 3));
-    this.burstGeo.setAttribute("aColor", new THREE.BufferAttribute(this.burstColors, 3));
-    this.burstGeo.setAttribute("aSize", new THREE.BufferAttribute(this.burstSizes, 1));
-    this.burstGeo.setAttribute("aAlpha", new THREE.BufferAttribute(this.burstAlphas, 1));
-
-    this.burstMaterial = new THREE.ShaderMaterial({
-      vertexShader: THRUSTER_VERTEX_SHADER,
-      fragmentShader: THRUSTER_FRAGMENT_SHADER,
-      uniforms: {
-        uPixelRatio: { value: this.renderer.getPixelRatio() },
-      },
+    this.sparkU = {
+      uTime: { value: 0 },
+      uPixelRatio: { value: dpr },
+      uW: { value: new THREE.Vector3(1, 0, 0) },
+      uRadius: { value: PLANET_RADIUS },
+      uPulse: { value: 0 },
+      uPulseDir: { value: this.planetU.uPulseDir.value },
+      uSparks: { value: 1 },
+      uColor: { value: this.planetU.uPulseCol.value },
+      uOpacity: { value: 1 },
+    };
+    const sparkMat = new THREE.ShaderMaterial({
+      vertexShader: BIOME_VERT,
+      fragmentShader: BIOME_FRAG,
+      uniforms: this.sparkU,
       transparent: true,
       depthWrite: false,
-      blending: this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
+    this.additiveMaterials.push(sparkMat);
+    this.sparks = new THREE.Points(buildShellParticles(lo ? 16 : 30, PLANET_RADIUS, rng, 0), sparkMat);
+    this.sparks.frustumCulled = false;
+    this.sparks.renderOrder = 15;
+    this.planetSpin.add(this.sparks);
 
-    const burstPoints = new THREE.Points(this.burstGeo, this.burstMaterial);
-    burstPoints.frustumCulled = false;
-    burstPoints.renderOrder = 5;
-    this.einsteinGroup.add(burstPoints);
+    this.atmoU = {
+      uColor: { value: this.col.atmo },
+      uSunDir: { value: this.sunDir },
+      uIntensity: { value: 1 },
+    };
+    const atmoMat = new THREE.ShaderMaterial({
+      vertexShader: ATMO_VERT,
+      fragmentShader: ATMO_FRAG,
+      uniforms: this.atmoU,
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+    });
+    this.additiveMaterials.push(atmoMat);
+    const atmo = new THREE.Mesh(new THREE.SphereGeometry(PLANET_RADIUS * 1.12, lo ? 48 : 72, lo ? 32 : 48), atmoMat);
+    atmo.renderOrder = 12;
+
+    this.ovalU = {
+      uTime: { value: 0 },
+      uAmp: { value: 1.6 },
+      uNearBoost: { value: 0 },
+      uSpread: { value: 0 },
+      uIntensity: { value: 1 },
+      uCenterDim: { value: 0 },
+      uResolution: { value: resolution },
+      uLow: { value: this.lvl.ovalLow },
+      uMid: { value: this.lvl.ovalMid },
+      uHigh: { value: this.lvl.ovalHigh },
+      uTop: { value: this.col.auroraTop },
+    };
+    const ovalMat = new THREE.ShaderMaterial({
+      vertexShader: RIBBON_VERT,
+      fragmentShader: RIBBON_FRAG,
+      uniforms: this.ovalU,
+      defines: { OCTAVES: octaves, OVAL: 1 },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.additiveMaterials.push(ovalMat);
+
+    this.biomeU = {
+      uTime: { value: 0 },
+      uPixelRatio: { value: dpr },
+      uW: { value: this.levelW },
+      uRadius: { value: PLANET_RADIUS },
+      uPulse: { value: 0 },
+      uPulseDir: { value: this.planetU.uPulseDir.value },
+      uSparks: { value: 0 },
+      uColor: { value: this.lvl.biomeMote },
+      uOpacity: { value: 0.8 },
+    };
+    const biomeMat = new THREE.ShaderMaterial({
+      vertexShader: BIOME_VERT,
+      fragmentShader: BIOME_FRAG,
+      uniforms: this.biomeU,
+      transparent: true,
+      depthWrite: false,
+    });
+    this.additiveMaterials.push(biomeMat);
+    const biome = new THREE.Points(buildShellParticles(lo ? 100 : 300, PLANET_RADIUS, rng, 0.55), biomeMat);
+    biome.frustumCulled = false;
+    biome.renderOrder = 14;
+
+    this.layoutPlanet();
+    const seam = this.facingLonAtEnd() + Math.PI;
+    this.oval = new THREE.Mesh(buildOval(PLANET_RADIUS, 1.12, lo ? 120 : 200, lo ? 6 : 12, seam), ovalMat);
+    this.oval.renderOrder = 13;
+    this.oval.frustumCulled = false;
+
+    this.planetAnchor.add(this.planetSpin, atmo, this.oval, biome);
+    this.planetAnchor.visible = false;
+    this.scene.add(this.planetAnchor);
+
+    this.applyTheme(true);
+    this.updateLevelColors();
+
+    document.addEventListener("visibilitychange", this.handleVisibility);
+    if (this.reducedMotion) this.introT = 1;
+    this.lastInput = performance.now();
+    this.renderFrame(0, performance.now());
+    this.startLoop();
   }
 
-  private applyTheme(): void {
-    this.palette = this.isDark ? DARK_PALETTE : LIGHT_PALETTE;
-    const blending = this.isDark ? THREE.AdditiveBlending : THREE.NormalBlending;
-
-    this.renderer.toneMappingExposure = this.isDark ? 1.12 : 1.0;
-    this.fog.density = this.palette.fogDensity;
-    this.ambientLight.intensity = this.palette.ambientIntensity;
-    this.keyLight.intensity = this.palette.keyIntensity;
-    this.rimLight.intensity = this.isDark ? 4.2 : 1.4;
-
-    // Starfield & Warp Streaks
-    this.starfieldMaterial.uniforms.uIsDark.value = this.isDark ? 1 : 0;
-    this.starfieldMaterial.blending = blending;
-    this.starfieldMaterial.needsUpdate = true;
-
-    this.warpStreakMaterial.color.copy(this.palette.cyanGlow);
-    this.warpStreakMaterial.blending = blending;
-    this.warpStreakMaterial.needsUpdate = true;
-
-    // Wormhole Ring
-    this.wormholeOuterRing.material.color.copy(this.palette.wormholeOuter);
-    this.wormholeOuterRing.material.blending = blending;
-    this.wormholeOuterRing.material.needsUpdate = true;
-
-    this.wormholeInnerRing.material.color.copy(this.palette.wormholeInner);
-    this.wormholeInnerRing.material.blending = blending;
-    this.wormholeInnerRing.material.needsUpdate = true;
-
-    this.wormholeHalo.material.color.copy(this.palette.wormholeOuter);
-    this.wormholeHalo.material.blending = blending;
-    this.wormholeHalo.material.needsUpdate = true;
-
-    // Universes
-    this.u1AtmoMat.uniforms.uColor.value.copy(this.palette.blueAccent);
-    this.u1AtmoMat.uniforms.uIntensity.value = this.isDark ? 0.78 : 0.45;
-    this.u1AtmoMat.blending = blending;
-    this.u1AtmoMat.needsUpdate = true;
-
-    this.u2AtmoMat.uniforms.uColor.value.copy(this.palette.indigoAccent);
-    this.u2AtmoMat.uniforms.uIntensity.value = this.isDark ? 0.7 : 0.4;
-    this.u2AtmoMat.blending = blending;
-    this.u2AtmoMat.needsUpdate = true;
-
-    this.u2Ring.material.blending = blending;
-    this.u2Ring.material.opacity = this.isDark ? 0.85 : 0.68;
-    this.u2Ring.material.needsUpdate = true;
-
-    this.u2Dust.material.color.copy(this.palette.indigoAccent);
-    this.u2Dust.material.blending = blending;
-    this.u2Dust.material.needsUpdate = true;
-
-    this.u3CoreGlow.material.color.copy(this.palette.violetAccent);
-    this.u3CoreGlow.material.blending = blending;
-    this.u3CoreGlow.material.opacity = this.isDark ? 0.88 : 0.56;
-    this.u3CoreGlow.material.needsUpdate = true;
-
-    this.u3Galaxy.material.blending = blending;
-    this.u3Galaxy.material.opacity = this.isDark ? 0.9 : 0.76;
-    this.u3Galaxy.material.needsUpdate = true;
-
-    // Trajectory
-    this.trajectoryDotsMat.color.copy(this.palette.cyanGlow);
-    this.trajectoryDotsMat.opacity = this.palette.splineOpacity;
-    this.trajectoryDotsMat.blending = blending;
-    this.trajectoryDotsMat.needsUpdate = true;
-
-    this.trajectoryLineMat.color.copy(this.palette.indigoAccent);
-    this.trajectoryLineMat.opacity = this.palette.splineOpacity * 0.34;
-    this.trajectoryLineMat.blending = blending;
-    this.trajectoryLineMat.needsUpdate = true;
-
-    // Einstein aura & thruster
-    this.einsteinGlowSprite.material.color.copy(this.palette.cyanGlow);
-    this.einsteinGlowSprite.material.blending = blending;
-    this.einsteinGlowSprite.material.opacity = this.isDark ? 0.24 : 0.14;
-    this.einsteinGlowSprite.material.needsUpdate = true;
-
-    this.thrusterMaterial.blending = blending;
-    this.thrusterMaterial.needsUpdate = true;
-
-    this.burstMaterial.blending = blending;
-    this.burstMaterial.needsUpdate = true;
-  }
+  /* ======================================================================= */
+  /* Public API                                                              */
+  /* ======================================================================= */
 
   public setTheme(isDark: boolean): void {
     if (this.disposed || this.isDark === isDark) return;
     this.isDark = isDark;
-    this.applyTheme();
-    if (this.reducedMotion) {
-      this.renderStaticFrame();
-    }
+    this.lastInput = performance.now();
+    this.needsStatic = true;
+    if (this.reducedMotion) this.themeMix = isDark ? 1 : 0;
   }
 
   public setReducedMotion(reduced: boolean): void {
     if (this.disposed || this.reducedMotion === reduced) return;
     this.reducedMotion = reduced;
-    if (reduced) {
-      this.stopLoop();
-      this.renderStaticFrame();
-    } else {
-      this.startLoop();
-    }
+    this.needsStatic = true;
+    this.staticSignature = "";
+    if (reduced) this.introT = 1;
   }
 
   public resize(width: number, height: number): void {
     if (this.disposed || width <= 0 || height <= 0) return;
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    this.viewportAspect = width / height;
-    this.renderer.setPixelRatio(pixelRatio);
+    this.width = width;
+    this.height = height;
+    this.aspect = width / height;
+    this.baseFov = this.aspect < 0.8 ? 60 : 50;
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.dprCap);
+    this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = this.viewportAspect;
+    this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
+    (this.ribbonU.uResolution.value as THREE.Vector2).set(width * this.pixelRatio, height * this.pixelRatio);
+    for (const u of [this.starU, this.moteU, this.sparkU, this.biomeU]) u.uPixelRatio.value = this.pixelRatio;
+    this.layoutPlanet();
+    this.needsStatic = true;
+    this.lastInput = performance.now();
+    if (this.reducedMotion || this.rafId === null) this.renderFrame(0, performance.now());
+  }
 
-    this.starfieldMaterial.uniforms.uPixelRatio.value = pixelRatio;
-    this.thrusterMaterial.uniforms.uPixelRatio.value = pixelRatio;
-    this.burstMaterial.uniforms.uPixelRatio.value = pixelRatio;
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.stopLoop();
+    document.removeEventListener("visibilitychange", this.handleVisibility);
 
-    if (this.reducedMotion) {
-      this.renderStaticFrame();
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    this.scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
+        geometries.add(obj.geometry);
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) materials.add(m);
+      }
+      if (obj instanceof THREE.InstancedMesh) obj.dispose();
+    });
+    geometries.forEach((g) => g.dispose());
+    materials.forEach((m) => m.dispose());
+    this.scene.clear();
+    this.renderer.dispose();
+  }
+
+  /* ======================================================================= */
+  /* Setup helpers                                                           */
+  /* ======================================================================= */
+
+  private initColors(): void {
+    for (const key of Object.keys(THEME_COLORS) as ThemeColorKey[]) {
+      const [d, l] = THEME_COLORS[key];
+      this.darkColors[key] = new THREE.Color(d);
+      this.lightColors[key] = new THREE.Color(l);
+      this.col[key] = new THREE.Color(this.isDark ? d : l);
+    }
+    for (const key of Object.keys(LEVEL_COLORS) as LevelColorKey[]) {
+      const [dark, light] = LEVEL_COLORS[key];
+      this.levelSrc[key] = [0, 1, 2].map((i) => [new THREE.Color(dark[i]), new THREE.Color(light[i])]);
+      this.lvl[key] = new THREE.Color();
+    }
+    for (const key of Object.keys(THEME_SCALARS) as ScalarKey[]) {
+      this.scalar[key] = THEME_SCALARS[key][this.isDark ? 0 : 1];
     }
   }
 
-  private renderStaticFrame(): void {
-    this.smoothWarp = clamp01(dimensionState.warpProgress);
-    this.smoothRealm = clamp01(dimensionState.realmProgress);
-    this.smoothPointerX = 0;
-    this.smoothPointerY = 0;
-    this.updateScene(0, 0);
-    this.renderer.render(this.scene, this.camera);
+  /** Curtain layout; x is compressed on narrow screens so the sweeps stay in frame. */
+  private ribbonDefs(): RibbonDef[] {
+    const kx = Math.min(1, Math.max(0.38, this.aspect / 1.6));
+    const sx = (pts: [number, number][]): [number, number][] => pts.map(([x, z]) => [x * kx, z]);
+    const defs: RibbonDef[] = [
+      // left + right sweeps: enter from the upper corners, converge toward the far fjord
+      { pts: sx([[-30, -12], [-38, -45], [-41, -95], [-31, -178]]), y0: 25, h: 30, seed: 1.3, gain: 1 },
+      { pts: sx([[33, -16], [43, -52], [45, -104], [33, -188]]), y0: 26, h: 28, seed: 4.1, gain: 0.92 },
+      // overhead curtain the camera flies through in Act II (out of frame in the hero)
+      { pts: [[-130, 6], [-45, -6], [35, -4], [130, -14]], y0: 16, h: 20, seed: 7.7, gain: 0.85 },
+      // high crown along the top edge
+      { pts: [[-120, -58], [-40, -70], [40, -64], [120, -54]], y0: 41, h: 30, seed: 6.2, gain: 0.55 },
+    ];
+    if (!this.lowTier) {
+      defs.push({ pts: [[-120, -230], [-35, -252], [50, -244], [140, -224]], y0: 15, h: 30, seed: 9.2, gain: 0.4 });
+    }
+    return defs;
   }
+
+  /**
+   * Places the planet relative to the end-of-ascent camera so it sits in the lower
+   * right on desktop (bottom centre on portrait), and derives biome directions.
+   */
+  private layoutPlanet(): void {
+    const portrait = this.aspect < 0.9;
+    const fov = (this.baseFov - 2) * DEG;
+    const tanH = Math.tan(fov / 2);
+    const D = portrait ? 58 : 34;
+    const nx = portrait ? 0.05 : this.aspect > 1.5 ? 0.6 : 0.52;
+    const ny = portrait ? -0.6 : -0.5;
+    this.v1.set(nx * D * tanH * this.aspect, ny * D * tanH, -D).applyQuaternion(this.endQuat);
+    this.planetPos.copy(END_POS).add(this.v1);
+    this.planetAnchor.position.copy(this.planetPos);
+
+    this.v1.set(-0.35, 0.8, 0.5).normalize().applyQuaternion(this.endQuat);
+    this.planetAnchor.quaternion.setFromUnitVectors(UP, this.v1);
+    this.planetInvQ.copy(this.planetAnchor.quaternion).invert();
+    this.sunDir.set(-0.75, 0.5, 0.45).normalize().applyQuaternion(this.endQuat);
+
+    // Biome latitudes straddle the latitude that faces the camera.
+    this.facingDir(END_POS, this.endQuat, this.v2);
+    const facingLat = Math.asin(THREE.MathUtils.clamp(this.v2.y, -1, 1));
+    const lats = [facingLat + 0.34, facingLat - 0.02, facingLat - 0.3];
+    for (let i = 0; i < 3; i++) {
+      const lat = lats[i];
+      const lon = LEVEL_LON[i];
+      this.biomeDirs[i].set(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
+    }
+    if (this.crystals) placeCrystals(this.crystals, this.biomeDirs[2], PLANET_RADIUS, createRng(77));
+  }
+
+  /** Direction (planet-anchor space) of the surface point we want facing the viewer. */
+  private facingDir(camPos: THREE.Vector3, camQuat: THREE.Quaternion, out: THREE.Vector3): THREE.Vector3 {
+    out.copy(camPos).sub(this.planetPos).normalize();
+    this.v1.set(-0.42, 0.36, 0).applyQuaternion(camQuat);
+    out.add(this.v1).normalize().applyQuaternion(this.planetInvQ);
+    return out;
+  }
+
+  private facingLonAtEnd(): number {
+    this.facingDir(END_POS, this.endQuat, this.v2);
+    return Math.atan2(this.v2.x, this.v2.z);
+  }
+
+  /* ======================================================================= */
+  /* Theme + level colours                                                   */
+  /* ======================================================================= */
+
+  private applyTheme(force = false): void {
+    const t = this.themeMix;
+    if (!force && Math.abs(t - this.appliedThemeMix) < 1e-4) return;
+    this.appliedThemeMix = t;
+    for (const key of Object.keys(THEME_COLORS) as ThemeColorKey[]) {
+      this.col[key].lerpColors(this.lightColors[key], this.darkColors[key], t);
+    }
+    for (const key of Object.keys(THEME_SCALARS) as ScalarKey[]) {
+      const [d, l] = THEME_SCALARS[key];
+      this.scalar[key] = l + (d - l) * t;
+    }
+    const dark = t >= 0.5;
+    if (this.blendingDark !== dark) {
+      this.blendingDark = dark;
+      const blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+      for (const m of this.additiveMaterials) m.blending = blending;
+    }
+    this.stars.visible = this.scalar.starOpacity > 0.01;
+  }
+
+  private updateLevelColors(): void {
+    const t = this.themeMix;
+    const w = this.levelW;
+    for (const key of Object.keys(LEVEL_COLORS) as LevelColorKey[]) {
+      const src = this.levelSrc[key];
+      const out = this.lvl[key].setRGB(0, 0, 0);
+      for (let i = 0; i < 3; i++) {
+        const wi = i === 0 ? w.x : i === 1 ? w.y : w.z;
+        if (wi < 1e-4) continue;
+        this.tmpColor.lerpColors(src[i][1], src[i][0], t);
+        out.r += this.tmpColor.r * wi;
+        out.g += this.tmpColor.g * wi;
+        out.b += this.tmpColor.b * wi;
+      }
+    }
+  }
+
+  /* ======================================================================= */
+  /* Loop                                                                    */
+  /* ======================================================================= */
+
+  private readonly handleVisibility = (): void => {
+    if (document.hidden) {
+      this.stopLoop();
+    } else {
+      this.lastInput = performance.now();
+      this.needsStatic = true;
+      this.startLoop();
+    }
+  };
 
   private startLoop(): void {
     if (this.rafId !== null || this.disposed) return;
-    this.lastTimestamp = performance.now();
-    const tick = (now: number) => {
-      if (this.disposed) return;
-      const dt = Math.min((now - this.lastTimestamp) / 1000, 0.05);
-      this.lastTimestamp = now;
-      this.elapsedTime += dt;
-
-      this.updateScene(dt, this.elapsedTime);
-      this.renderer.render(this.scene, this.camera);
-      this.rafId = window.requestAnimationFrame(tick);
-    };
-    this.rafId = window.requestAnimationFrame(tick);
+    if (typeof document !== "undefined" && document.hidden) return;
+    this.lastFrame = performance.now();
+    this.rafId = window.requestAnimationFrame(this.tick);
   }
 
   private stopLoop(): void {
@@ -1426,347 +883,235 @@ export class DimensionScene {
     }
   }
 
-  private updateThrusterParticles(dt: number, flare: number): void {
-    // Nozzle local position matching `/einstein-metallic.jpg` rear thruster origin on the 4.1x4.1 plane
-    const nozzleX = -1.28;
-    const nozzleY = -0.56;
-    const nozzleZ = -0.06;
-
-    // Rocket exhaust shoots behind the rear nozzle along (-0.98, -0.18)
-    const dirX = -0.98;
-    const dirY = -0.18;
-    const speedScale = 1 + flare * 1.9;
-    const sizeBoost = 1 + flare * 0.72;
-    const themeAlpha = this.isDark ? 0.92 : 0.72;
-
-    for (let i = 0; i < this.thrusterCount; i++) {
-      const p = this.thrusterParticles[i];
-      if (dt > 0) {
-        p.age += dt * (1 + flare * 0.85);
-        if (p.age >= p.life) {
-          p.age -= p.life;
-        }
-      }
-
-      const norm = clamp01(p.age / p.life);
-      const dist = norm * p.speed * p.life * speedScale;
-
-      const idx3 = i * 3;
-      this.thrusterPositions[idx3] = nozzleX + dirX * dist;
-      this.thrusterPositions[idx3 + 1] = nozzleY + dirY * dist + p.spreadY * norm * (1 + flare * 0.35);
-      this.thrusterPositions[idx3 + 2] = nozzleZ + p.spreadZ * norm;
-
-      const col =
-        p.colorType === 2
-          ? this.tmpColorWhite
-          : p.colorType === 1
-            ? this.tmpColorAmber
-            : this.tmpColorCyan;
-
-      this.thrusterColors[idx3] = col.r;
-      this.thrusterColors[idx3 + 1] = col.g;
-      this.thrusterColors[idx3 + 2] = col.b;
-
-      this.thrusterSizes[i] = p.sizeSeed * (1 - norm * 0.65) * sizeBoost;
-      this.thrusterAlphas[i] = Math.sin(Math.min(1, norm * 4) * Math.PI * 0.5) * (1 - norm) * themeAlpha;
-    }
-
-    (this.thrusterGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.thrusterGeo.attributes.aColor as THREE.BufferAttribute).needsUpdate = true;
-    (this.thrusterGeo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
-    (this.thrusterGeo.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
-  }
-
-  private updateBoostBurst(): void {
-    const b = this.rocketBoost;
-    const progress = 1 - b; // 0 at trigger -> 1 as it fades
-    const visibleAlpha = b > 0.01 ? b * (this.isDark ? 0.95 : 0.78) : 0;
-
-    for (let i = 0; i < this.burstCount; i++) {
-      const p = this.burstParticles[i];
-      const travel = progress * (1.2 + p.phase * 1.1);
-      const idx3 = i * 3;
-      this.burstPositions[idx3] = p.vx * travel;
-      this.burstPositions[idx3 + 1] = p.vy * travel;
-      this.burstPositions[idx3 + 2] = p.vz * travel;
-
-      const col = p.colorType === 0 ? this.tmpColorGold() : this.tmpColorCyan;
-      this.burstColors[idx3] = col.r;
-      this.burstColors[idx3 + 1] = col.g;
-      this.burstColors[idx3 + 2] = col.b;
-
-      this.burstSizes[i] = (0.14 + p.phase * 0.18) * (0.6 + b * 0.8);
-      this.burstAlphas[i] = visibleAlpha;
-    }
-
-    (this.burstGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.burstGeo.attributes.aColor as THREE.BufferAttribute).needsUpdate = true;
-    (this.burstGeo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
-    (this.burstGeo.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
-  }
-
-  private tmpColorGold(): THREE.Color {
-    return this.tmpColorAmber;
-  }
-
-  private updateScene(dt: number, t: number): void {
-    const damp = dt > 0 ? 1 - Math.exp(-8.5 * dt) : 1;
-    const pointerDamp = dt > 0 ? 1 - Math.exp(-5.0 * dt) : 1;
-
-    const targetWarp = clamp01(dimensionState.warpProgress);
-    const targetRealm = clamp01(dimensionState.realmProgress);
-
-    this.smoothWarp += (targetWarp - this.smoothWarp) * damp;
-    this.smoothRealm += (targetRealm - this.smoothRealm) * damp;
-    this.smoothPointerX += (dimensionState.pointerX - this.smoothPointerX) * pointerDamp;
-    this.smoothPointerY += (dimensionState.pointerY - this.smoothPointerY) * pointerDamp;
-
-    const w = this.smoothWarp;
-    const r = this.smoothRealm;
-    const wEase = smoothstep(w);
-    const warpBell = Math.sin(w * Math.PI);
-
-    // Handle step-completion rocket boost & universe pulse
-    if (dimensionState.pulseIntensity > 0.001) {
-      const idx = Math.max(0, Math.min(2, dimensionState.pulseLevelIndex));
-      this.rocketBoost = Math.max(this.rocketBoost, dimensionState.pulseIntensity);
-      this.universePulses[idx] = Math.max(this.universePulses[idx], dimensionState.pulseIntensity);
-      if (dt > 0) {
-        dimensionState.pulseIntensity *= Math.exp(-2.8 * dt);
-        if (dimensionState.pulseIntensity < 0.002) {
-          dimensionState.pulseIntensity = 0;
-        }
-      }
-    }
-    if (dt > 0) {
-      if (this.rocketBoost > 0.001) {
-        this.rocketBoost *= Math.exp(-2.6 * dt);
-        if (this.rocketBoost < 0.002) this.rocketBoost = 0;
-      }
-      for (let i = 0; i < 3; i++) {
-        if (this.universePulses[i] > 0.001) {
-          this.universePulses[i] *= Math.exp(-2.8 * dt);
-          if (this.universePulses[i] < 0.002) this.universePulses[i] = 0;
-        }
-      }
-    }
-
-    // 1. Atmosphere & Fog smooth transition: Launch -> Universe 01 -> Universe 02 -> Universe 03
-    if (r <= 0.5) {
-      this.tmpBgA.lerpColors(this.palette.bgUniverse1, this.palette.bgUniverse2, smoothstep(r / 0.5));
-    } else {
-      this.tmpBgA.lerpColors(this.palette.bgUniverse2, this.palette.bgUniverse3, smoothstep((r - 0.5) / 0.5));
-    }
-    this.tmpBg.lerpColors(this.palette.bgLaunch, this.tmpBgA, wEase);
-    if (warpBell > 0.001) {
-      this.tmpBg.lerp(this.palette.bgWarpTint, warpBell * 0.42);
-    }
-
-    if (this.scene.background instanceof THREE.Color) {
-      this.scene.background.copy(this.tmpBg);
-    }
-    this.fog.color.copy(this.tmpBg);
-
-    // 2. Camera choreography (Act I -> Act II -> Act III)
-    const warpPosZ = 14 - 38 * wEase; // 14 -> -24
-    const warpLookZ = -4 - 40 * wEase; // -4 -> -44
-
-    if (r > 0.0005 && w > 0.9) {
-      const realmBlend = smoothstep((w - 0.9) / 0.1);
-      this.cameraPathCurve.getPoint(r, this.tmpCurvePos);
-      this.cameraLookCurve.getPoint(r, this.tmpCurveLook);
-      this.tmpPos.set(0, 0, warpPosZ).lerp(this.tmpCurvePos, realmBlend);
-      this.tmpLook.set(0, 0, warpLookZ).lerp(this.tmpCurveLook, realmBlend);
-    } else {
-      this.tmpPos.set(0, 0, warpPosZ);
-      this.tmpLook.set(0, 0, warpLookZ);
-    }
-
-    const parallaxScale = (1 - warpBell * 0.55) * (this.reducedMotion ? 0 : 1);
-    const px = this.smoothPointerX * 0.85 * parallaxScale;
-    const py = -this.smoothPointerY * 0.55 * parallaxScale;
-
-    this.camera.position.set(this.tmpPos.x + px, this.tmpPos.y + py, this.tmpPos.z);
-    this.camera.lookAt(this.tmpLook.x + px * 0.35, this.tmpLook.y + py * 0.35, this.tmpLook.z);
-
-    if (!this.reducedMotion) {
-      this.camera.rotation.z += warpBell * 0.11 - this.smoothPointerX * 0.022;
-    }
-
-    // Dynamic FOV widening during first-scroll hyperspace jump: 46 -> 76 -> 50
-    const targetFov = 46 + 4 * wEase + 28 * warpBell + this.rocketBoost * 2.5;
-    if (Math.abs(targetFov - this.lastFov) > 0.02) {
-      this.camera.fov = targetFov;
-      this.camera.updateProjectionMatrix();
-      this.lastFov = targetFov;
-    }
-
-    // Rim light glides gently with the camera
-    this.rimLight.position.set(this.camera.position.x * 0.6, 4.0, this.camera.position.z - 18);
-
-    // 3. Einstein on his Rocket: SMOOTH, PURELY FORWARD FLIGHT (never spins or flips)
-    const isNarrow = this.viewportAspect < 0.85;
-    const narrowFactor = isNarrow ? clamp01((0.85 - this.viewportAspect) / 0.4) : 0;
-
-    // Track real scroll velocity (frame-rate independent) for smooth forward Z-surge
-    const rawScroll = clamp01(dimensionState.scrollProgress);
-    if (!this.hasInitializedMotion) {
-      this.prevScroll = rawScroll;
-      this.hasInitializedMotion = true;
-    } else if (dt > 0) {
-      const scrollVel = rawScroll - this.prevScroll;
-      this.prevScroll = rawScroll;
-      const instScrollRate = scrollVel / Math.max(dt, 0.004);
-      const rateDamp = 1 - Math.exp(-9.0 * dt);
-      this.smoothScrollRate += (instScrollRate - this.smoothScrollRate) * rateDamp;
-    }
-
-    // Responsive scale & clean left-margin forward flight lane (clear of hero headline & intro box):
-    const wideBonus = Math.max(0, Math.min(0.85, (this.viewportAspect - 1.35) * 1.4));
-    const baseScale = 0.82 - narrowFactor * 0.26;
-    const baseHeroX = -4.95 - wideBonus + narrowFactor * 3.55;
-    const baseHeroY = 0.25 + narrowFactor * 1.65;
-    const warpGlideX = warpBell * (0.85 - narrowFactor * 0.55);
-    const realmLaneX =
-      (-4.55 - wideBonus * 0.6 + Math.sin(r * Math.PI * 2) * 0.25) * (1 - narrowFactor * 0.65) -
-      narrowFactor * 0.02;
-
-    const targetOffsetX = THREE.MathUtils.lerp(baseHeroX, realmLaneX, wEase) + warpGlideX;
-
-    const bobY = this.reducedMotion ? 0 : Math.sin(t * 1.9) * 0.18;
-    const boostSurgeY = this.rocketBoost * 0.24;
-    const boostSurgeZ = -this.rocketBoost * 1.1;
-
-    const targetOffsetY =
-      THREE.MathUtils.lerp(baseHeroY, 0.22 + Math.sin(r * Math.PI * 2) * 0.28 + narrowFactor * 1.1, wEase) +
-      bobY +
-      boostSurgeY;
-
-    // Forward Z-surge: surges smoothly forward in -Z during warp, scroll, and step completion
-    const scrollSurgeZ = this.reducedMotion ? 0 : -Math.min(2.4, Math.abs(this.smoothScrollRate) * 0.9);
-    const warpSurgeZ = -warpBell * 3.2;
-    const targetOffsetZ = -9.5 + warpSurgeZ + scrollSurgeZ + boostSurgeZ;
-
-    const einsteinX = this.camera.position.x + targetOffsetX - this.smoothPointerX * 0.4 * parallaxScale;
-    const einsteinY = this.camera.position.y + targetOffsetY + this.smoothPointerY * 0.25 * parallaxScale;
-    const einsteinZ = this.camera.position.z + targetOffsetZ;
-
-    this.einsteinGroup.position.set(einsteinX, einsteinY, einsteinZ);
-
-    const dynamicScale = baseScale * (1 + this.rocketBoost * 0.08 - warpBell * 0.04);
-    this.einsteinGroup.scale.setScalar(dynamicScale);
-
-    // Subtle, upright forward flight attitude — strictly clamped, ZERO spinning or flipping
-    const scrollActivity = Math.min(1.0, Math.abs(this.smoothScrollRate) * 0.75);
-    const rawPitchZ =
-      0.015 +
-      warpBell * 0.055 +
-      scrollActivity * 0.025 +
-      this.rocketBoost * 0.03 +
-      (this.reducedMotion ? 0 : Math.sin(t * 1.35) * 0.014) -
-      this.smoothPointerX * 0.025 * parallaxScale;
-    const pitchZ = THREE.MathUtils.clamp(rawPitchZ, -0.08, 0.08);
-    const yawY = THREE.MathUtils.clamp(this.smoothPointerX * 0.06 * parallaxScale, -0.06, 0.06);
-    const tiltX = THREE.MathUtils.clamp(-this.smoothPointerY * 0.04 * parallaxScale, -0.04, 0.04);
-
-    this.einsteinGroup.rotation.set(0, 0, 0);
-    this.einsteinRig.rotation.set(tiltX, yawY, pitchZ);
-
-    // Aura & thruster flare during warp, fast scrolling & step-completion boosts
-    const flare = Math.min(1.6, warpBell * 1.15 + scrollActivity * 0.75 + this.rocketBoost * 1.3);
-    this.einsteinGlowSprite.scale.setScalar(4.4 + flare * 1.8);
-    this.einsteinGlowSprite.material.opacity = (this.isDark ? 0.22 : 0.12) + flare * (this.isDark ? 0.28 : 0.14);
-
-    // Update 3D Rocket Thruster Particles & Boost Stardust
-    this.updateThrusterParticles(dt, flare);
-    this.updateBoostBurst();
-
-    // 4. Starfield & Hyperspace Streaks
-    this.starfieldMaterial.uniforms.uTime.value = t;
-    this.starfieldMaterial.uniforms.uWarpBoost.value = warpBell + this.rocketBoost * 0.35;
-
-    this.warpStreaks.position.z = this.camera.position.z - 14;
-    this.warpStreakMaterial.opacity = warpBell * (this.isDark ? 0.58 : 0.35);
-
-    // 5. Act I/II — Cosmic Wormhole Ring animation
-    const wormholeExpand = 1 + smoothstep((w - 0.12) / 0.72) * 0.65;
-    const wormholeFade = 1 - smoothstep((w - 0.65) / 0.35);
-    this.wormholeGroup.scale.setScalar(wormholeExpand);
-    this.wormholeOuterRing.rotation.z = t * 0.22;
-    this.wormholeInnerRing.rotation.z = -t * 0.32;
-    this.wormholeHalo.rotation.z = t * 0.14;
-    this.wormholeOuterRing.material.opacity = (0.68 + warpBell * 0.25) * wormholeFade;
-    this.wormholeInnerRing.material.opacity = (0.52 + warpBell * 0.3) * wormholeFade;
-    this.wormholeHalo.material.opacity = (0.72 + warpBell * 0.2) * wormholeFade;
-
-    // 6. Act III — 3 Universes gentle motion & step-completion pulse
-    // Universe 01: Ice / Ocean Planet
-    const p1 = this.universePulses[0];
-    this.universe1Group.position.y = 0.4 + Math.sin(t * 0.7) * 0.25;
-    this.universe1Group.scale.setScalar(1 + p1 * 0.12);
-    this.u1Planet.rotation.y = t * 0.14;
-    const m1Angle = t * 0.48;
-    this.u1Moon.position.set(Math.cos(m1Angle) * 4.1, Math.sin(m1Angle) * 1.15, Math.sin(m1Angle) * 3.8);
-
-    // Universe 02: Ringed Saturn-Style Planet
-    const p2 = this.universePulses[1];
-    this.universe2Group.position.y = -0.25 + Math.sin(t * 0.65 + 1.8) * 0.25;
-    this.universe2Group.scale.setScalar(1 + p2 * 0.12);
-    this.u2Planet.rotation.y = t * 0.12;
-    this.u2Ring.rotation.z = -0.24 + t * 0.08;
-    this.u2Dust.rotation.y = t * 0.16;
-
-    // Universe 03: Spiral Galaxy / Pulsar Star
-    const p3 = this.universePulses[2];
-    this.universe3Group.position.y = 0.35 + Math.sin(t * 0.75 + 3.4) * 0.25;
-    this.universe3Group.scale.setScalar(1 + p3 * 0.14);
-    this.u3Galaxy.rotation.y = t * 0.2;
-    const pulsarBreath = 1 + Math.sin(t * 2.6) * 0.06 + p3 * 0.25;
-    this.u3Core.scale.setScalar(pulsarBreath);
-    this.u3CoreGlow.scale.setScalar(5.4 * pulsarBreath);
-
-    const m3a = t * 0.55;
-    const m3b = -t * 0.42 + 2.1;
-    this.u3MoonA.position.set(Math.cos(m3a) * 3.6, Math.sin(m3a) * 1.6, Math.sin(m3a) * 3.2);
-    this.u3MoonB.position.set(Math.cos(m3b) * 4.5, -Math.sin(m3b) * 1.4, Math.sin(m3b) * 4.0);
-  }
-
-  public dispose(): void {
+  private readonly tick = (now: number): void => {
     if (this.disposed) return;
-    this.disposed = true;
-    this.stopLoop();
+    this.rafId = window.requestAnimationFrame(this.tick);
+    const s = dimensionState;
 
-    const disposedGeometries = new Set<THREE.BufferGeometry>();
-    const disposedMaterials = new Set<THREE.Material>();
+    // Input activity (scroll / pointer) keeps the loop at full rate.
+    if (
+      Math.abs(s.scrollProgress - this.lastScroll) > 1e-5 ||
+      Math.abs(s.pointerX - this.lastPointerX) > 1e-4 ||
+      Math.abs(s.pointerY - this.lastPointerY) > 1e-4 ||
+      s.pulseIntensity > 0
+    ) {
+      this.lastInput = now;
+      this.lastScroll = s.scrollProgress;
+      this.lastPointerX = s.pointerX;
+      this.lastPointerY = s.pointerY;
+    }
 
-    this.scene.traverse((obj) => {
-      if (
-        obj instanceof THREE.Mesh ||
-        obj instanceof THREE.Points ||
-        obj instanceof THREE.Line ||
-        obj instanceof THREE.LineSegments ||
-        obj instanceof THREE.Sprite
-      ) {
-        if ("geometry" in obj && obj.geometry && !disposedGeometries.has(obj.geometry)) {
-          obj.geometry.dispose();
-          disposedGeometries.add(obj.geometry);
-        }
-
-        const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const mat of materials) {
-          if (mat && !disposedMaterials.has(mat)) {
-            mat.dispose();
-            disposedMaterials.add(mat);
-          }
-        }
+    if (this.reducedMotion) {
+      // Static frame per act / level / theme, re-rendered at most ~4 fps.
+      const sig = `${s.warpProgress < 0.5 ? 0 : 1}|${s.activeLevelIndex}|${this.isDark ? 1 : 0}|${this.width}x${this.height}`;
+      if ((sig !== this.staticSignature || this.needsStatic) && now - this.lastRender > 250) {
+        this.staticSignature = sig;
+        this.needsStatic = false;
+        this.renderFrame(0, now);
       }
-    });
+      s.pulseIntensity = 0;
+      if (s.celebrateIntensity) s.celebrateIntensity = 0;
+      return;
+    }
 
-    this.glowTexture.dispose();
-    this.oceanTexture.dispose();
-    this.indigoTexture.dispose();
-    this.saturnRingTexture.dispose();
-    this.einsteinTexture?.dispose();
-    this.renderer.dispose();
+    // Drop to ~30 fps after 5 s without input.
+    const idle = now - this.lastInput > 5000;
+    if (idle && now - this.lastRender < 31) return;
+
+    const dt = Math.min((now - this.lastFrame) / 1000, 0.05);
+    this.lastFrame = now;
+    this.renderFrame(dt, now);
+  };
+
+  private renderFrame(dt: number, now: number): void {
+    this.lastRender = now;
+    this.update(dt);
+    this.firstFrame = false;
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /* ======================================================================= */
+  /* Per-frame update                                                        */
+  /* ======================================================================= */
+
+  private update(dt: number): void {
+    const s = dimensionState;
+    const reduced = this.reducedMotion;
+    const level = Math.max(0, Math.min(2, Math.round(s.activeLevelIndex) || 0));
+
+    // --- time, intro, theme ------------------------------------------------
+    if (!reduced) this.elapsed += dt;
+    const time = reduced ? FROZEN_TIME : this.elapsed + FROZEN_TIME;
+    this.introT = reduced ? 1 : Math.min(1, this.introT + dt / 2.2);
+    const intro = Math.min(1 - (1 - this.introT) * (1 - this.introT), clamp01(s.introProgress ?? 1));
+
+    const themeTarget = this.isDark ? 1 : 0;
+    if (reduced || dt === 0) {
+      if (reduced) this.themeMix = themeTarget;
+    } else if (this.themeMix !== themeTarget) {
+      const step = dt / 0.6;
+      this.themeMix = themeTarget > this.themeMix ? Math.min(themeTarget, this.themeMix + step) : Math.max(themeTarget, this.themeMix - step);
+    }
+    this.applyTheme();
+
+    // --- scroll inputs -----------------------------------------------------
+    const warpIn = clamp01(s.warpProgress);
+    const realmIn = clamp01(s.realmProgress);
+    if (reduced) {
+      this.smoothWarp = warpIn < 0.5 ? 0 : 1;
+      this.smoothRealm = 0;
+      this.smoothPX = 0;
+      this.smoothPY = 0;
+    } else {
+      this.smoothWarp = damp(this.smoothWarp, warpIn, 7, dt);
+      this.smoothRealm = damp(this.smoothRealm, realmIn, 4, dt);
+      this.smoothPX = damp(this.smoothPX, THREE.MathUtils.clamp(s.pointerX, -1, 1), 3.6, dt);
+      this.smoothPY = damp(this.smoothPY, THREE.MathUtils.clamp(s.pointerY, -1, 1), 3.6, dt);
+    }
+
+    this.levelTarget.set(level === 0 ? 1 : 0, level === 1 ? 1 : 0, level === 2 ? 1 : 0);
+    if (reduced || dt === 0) {
+      if (reduced || this.firstFrame) this.levelW.copy(this.levelTarget);
+    } else {
+      const k = 1 - Math.exp(-3 * dt);
+      this.levelW.lerp(this.levelTarget, k);
+    }
+    this.updateLevelColors();
+
+    // --- pulses ------------------------------------------------------------
+    if (s.pulseIntensity > 0) s.pulseIntensity = Math.max(0, s.pulseIntensity - dt / 1.2);
+    const celebrate = clamp01(s.celebrateIntensity ?? 0);
+    if (celebrate > 0) s.celebrateIntensity = Math.max(0, celebrate - dt / 2.5);
+    const pulse = reduced ? 0 : s.pulseIntensity;
+    const pulseLevel = Math.max(0, Math.min(2, Math.round(s.pulseLevelIndex) || 0));
+
+    // --- act factors -------------------------------------------------------
+    const w = this.smoothWarp;
+    const worldFade = 1 - smoothstep(0.44, 0.72, w);
+    const space = smoothstep(0.4, 0.9, w);
+    const horizonCut = 1 - smoothstep(0.72, 0.86, w);
+    const ribbonFade = 1 - smoothstep(0.7, 0.86, w);
+    const planetFade = smoothstep(0.74, 0.97, w);
+
+    // --- camera ------------------------------------------------------------
+    const cam = this.camera;
+    const sPos = w * w * (3 - 2 * w);
+    cam.position.set(0, HERO_POS.y + (END_POS.y - HERO_POS.y) * sPos, HERO_POS.z + (END_POS.z - HERO_POS.z) * sPos);
+    const lookUp = smoothstep(0, 0.3, w) * (1 - smoothstep(0.3, 0.62, w));
+    const pitch = HERO_PITCH + 8 * DEG * lookUp - (HERO_PITCH - END_PITCH) * smoothstep(0.42, 1, w);
+    const roll = reduced ? 0 : 2 * DEG * Math.sin(w * Math.PI) * Math.sin(w * Math.PI * 2.5);
+    const par = 1 - 0.6 * w;
+    cam.position.x += this.smoothPX * 0.6 * par;
+    cam.position.y += this.smoothPY * 0.3 * par;
+    cam.quaternion.setFromEuler(this.euler.set(pitch, 0, roll, "YXZ"));
+
+    const yaw = -8 * DEG * this.smoothRealm;
+    if (yaw !== 0) {
+      this.qYaw.setFromAxisAngle(UP, yaw);
+      this.v1.copy(cam.position).sub(this.planetPos).applyQuaternion(this.qYaw);
+      cam.position.copy(this.planetPos).add(this.v1);
+      cam.quaternion.premultiply(this.qYaw);
+    }
+
+    const bell = reduced ? 0 : 10 * Math.exp(-Math.pow((w - 0.55) / 0.17, 2));
+    const fov = this.baseFov + bell - 2 * smoothstep(0.8, 1, w);
+    if (Math.abs(cam.fov - fov) > 1e-3) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+
+    // vertical speed → diamond dust streaks
+    const vy = dt > 0 ? (cam.position.y - this.prevCamY) / dt : 0;
+    this.prevCamY = cam.position.y;
+    this.stretch = reduced ? 0 : damp(this.stretch, clamp01(Math.abs(vy) / 14), 6, dt);
+
+    // --- sky + stars -------------------------------------------------------
+    this.sky.position.copy(cam.position);
+    this.stars.position.copy(cam.position);
+    if (!reduced) this.stars.rotation.y = this.elapsed * 0.002 * space;
+    const sky = this.skyU;
+    sky.uTime.value = time;
+    sky.uSpace.value = space;
+    sky.uHazeAmt.value = this.scalar.hazeAmt * (1 - space) * intro * (1 + pulse * 0.5);
+    sky.uSunAmt.value = this.scalar.sunAmt * (1 - space * 0.7);
+    sky.uNebulaAmt.value = this.scalar.nebulaAmt * space;
+    sky.uMilky.value = this.scalar.milky;
+
+    this.starU.uTime.value = time;
+    this.starU.uHorizonCut.value = horizonCut;
+    this.starU.uSizeBoost.value = space * 0.3;
+    this.starU.uOpacity.value = this.scalar.starOpacity * (0.35 + 0.65 * intro);
+
+    // --- world (terrain, water, curtains) -----------------------------------
+    this.world.visible = worldFade > 0.001 || ribbonFade > 0.001;
+    const fogCol = this.terrainU.uFogCol.value as THREE.Color;
+    fogCol.copy(this.col.skyHorizon).add(this.tmpColor2.copy(this.col.skyGlow).multiplyScalar(0.6));
+    fogCol.lerp(this.col.space, smoothstep(0.25, 0.68, w));
+    this.terrainU.uWorldFade.value = worldFade;
+    this.waterU.uWorldFade.value = worldFade;
+    this.waterU.uTime.value = time;
+    this.waterU.uBaseAlpha.value = this.scalar.waterAlpha;
+
+    const ribbon = this.ribbonU;
+    ribbon.uTime.value = time;
+    ribbon.uIntensity.value = this.scalar.auroraIntensity * intro * ribbonFade * (1 + pulse * 0.8 + celebrate * 0.6);
+    ribbon.uCenterDim.value = this.scalar.centerDim * (1 - smoothstep(0.2, 0.5, w));
+    ribbon.uNearBoost.value = 0.6;
+    this.ribbons.visible = ribbonFade > 0.001;
+    this.ribbonMirror.visible = worldFade > 0.001 && this.ribbons.visible;
+
+    // --- motes ---------------------------------------------------------------
+    this.moteU.uTime.value = time;
+    this.moteU.uStretch.value = this.stretch;
+    this.moteU.uOpacity.value = this.scalar.moteOpacity * (1 - 0.7 * planetFade) * (0.4 + 0.6 * intro);
+
+    // --- planet --------------------------------------------------------------
+    this.planetAnchor.visible = planetFade > 0.001;
+    if (this.planetAnchor.visible) {
+      const sc = 0.9 + 0.1 * planetFade;
+      this.planetAnchor.scale.setScalar(sc);
+
+      this.facingDir(cam.position, cam.quaternion, this.v2);
+      const facingLon = Math.atan2(this.v2.x, this.v2.z);
+      const drift = reduced ? 0 : 0.1 * Math.sin(this.elapsed * 0.05);
+      const target = facingLon - LEVEL_LON[level] + drift;
+      if (reduced || dt === 0 || planetFade < 0.05) {
+        this.spin = target;
+      } else {
+        this.spin += wrapAngle(target - this.spin) * (1 - Math.exp(-2.5 * dt));
+      }
+      this.planetSpin.rotation.y = this.spin;
+
+      const pu = this.planetU;
+      pu.uTime.value = time;
+      pu.uFade.value = planetFade;
+      pu.uPulse.value = pulse;
+      pu.uNightLift.value = this.scalar.nightLift;
+      (pu.uPulseDir.value as THREE.Vector3).copy(this.biomeDirs[pulseLevel]);
+      const pulseCol = pu.uPulseCol.value as THREE.Color;
+      const accent = this.levelSrc.accent[pulseLevel];
+      pulseCol.lerpColors(accent[1], accent[0], this.themeMix);
+
+      this.crystalU.uFade.value = planetFade;
+      // spires grow out of the surface only while L3 (Aurora Crystal) is in focus
+      this.crystals.scale.setScalar(0.94 + 0.06 * this.levelW.z);
+      this.crystals.visible = this.levelW.z > 0.02;
+      this.crystalU.uBoost.value = this.levelW.z + (pulseLevel === 2 ? pulse * 2 : 0);
+
+      this.atmoU.uIntensity.value = this.scalar.atmoIntensity * planetFade * (1 + celebrate * 1.2);
+      const ou = this.ovalU;
+      ou.uTime.value = time;
+      ou.uIntensity.value = this.scalar.ovalIntensity * planetFade * (1 + pulse + celebrate);
+      ou.uSpread.value = celebrate;
+
+      this.biomeU.uTime.value = time;
+      this.biomeU.uOpacity.value = this.scalar.biomeOpacity * planetFade;
+      this.sparks.visible = pulse > 0.005;
+      this.sparkU.uPulse.value = pulse;
+      this.sparkU.uTime.value = time;
+    }
+
+    // --- exposure (intro dawn-up) ---------------------------------------------
+    this.renderer.toneMappingExposure = this.scalar.exposure * (0.55 + 0.45 * intro);
   }
 }

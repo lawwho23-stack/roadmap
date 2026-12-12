@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
 export function MotionReveal({
   children,
   className,
-  y = 20,
+  y = 28,
   delay = 0,
-  duration = 0.6,
+  duration = 0.8,
   immediate = false,
 }: {
   children: ReactNode;
@@ -34,7 +34,7 @@ export function MotionReveal({
           ...(immediate ? { opacity: 0 } : { immediateRender: false }),
           duration,
           delay,
-          ease: "power3.out",
+          ease: "expo.out",
           clearProps: "transform,opacity",
           ...(immediate
             ? {}
@@ -65,8 +65,8 @@ export function MotionStagger({
   children,
   className,
   stagger = 0.06,
-  y = 16,
-  duration = 0.55,
+  y = 28,
+  duration = 0.8,
   immediate = false,
 }: {
   children: ReactNode;
@@ -95,7 +95,7 @@ export function MotionStagger({
           ...(immediate ? { opacity: 0 } : { immediateRender: false }),
           duration,
           stagger,
-          ease: "power3.out",
+          ease: "expo.out",
           clearProps: "transform,opacity",
           ...(immediate
             ? {}
@@ -212,11 +212,11 @@ export function MotionProgressBar({
       aria-valuenow={clamped}
       aria-valuemin={0}
       aria-valuemax={100}
-      className={cn("h-1.5 overflow-hidden rounded-full bg-surface", className)}
+      className={cn("progress-track h-1.5 overflow-hidden rounded-full", className)}
     >
       <div
         ref={fillRef}
-        className="h-full origin-left rounded-full bg-gradient-to-r from-indigo to-primary transition-[width] duration-500 ease-out"
+        className="progress-aurora h-full origin-left rounded-full transition-[width] duration-500 ease-out"
         style={{ width: `${clamped}%` }}
       />
     </div>

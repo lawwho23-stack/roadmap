@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Bookmark,
@@ -19,6 +19,8 @@ import type { DifficultyLevel, LevelAccent, ResourceFormat, RoadmapStep } from "
 import type { Language, UiCopy } from "@/data/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ensureGsapRegistered, gsap, MOTION_OK, useGSAP } from "@/components/motion/gsap-register";
+import { burstParticles, flashClass, popElement, useTilt } from "@/components/motion/interactions";
 import { cn, formatDuration } from "@/lib/utils";
 
 type StepCardProps = {
@@ -47,6 +49,12 @@ const DIFFICULTY_STYLES: Record<DifficultyLevel, string> = {
   advanced: "border-violet/30 bg-violet-soft text-violet",
 };
 
+const ACCENT_COLOR: Record<LevelAccent, string> = {
+  mint: "var(--mint)",
+  indigo: "var(--indigo)",
+  violet: "var(--violet)",
+};
+
 const ACCENT_STYLES: Record<
   LevelAccent,
   {
@@ -60,7 +68,7 @@ const ACCENT_STYLES: Record<
 > = {
   mint: {
     nodeCompleted:
-      "border-mint bg-mint text-[#031812] shadow-[0_0_20px_rgba(52,211,153,0.45)]",
+      "border-mint bg-mint text-[var(--node-ink)] shadow-[0_0_20px_color-mix(in_srgb,var(--mint)_45%,transparent)]",
     nodeIdle:
       "border-border bg-card/90 text-muted-foreground hover:border-mint/60 hover:text-mint",
     spineActive: "from-mint/70 via-mint/35 to-border/40",
@@ -70,7 +78,7 @@ const ACCENT_STYLES: Record<
   },
   indigo: {
     nodeCompleted:
-      "border-indigo bg-indigo text-white shadow-[0_0_20px_rgba(129,140,248,0.45)]",
+      "border-indigo bg-indigo text-[var(--node-ink)] shadow-[0_0_20px_color-mix(in_srgb,var(--indigo)_45%,transparent)]",
     nodeIdle:
       "border-border bg-card/90 text-muted-foreground hover:border-indigo/60 hover:text-indigo",
     spineActive: "from-indigo/70 via-indigo/35 to-border/40",
@@ -80,7 +88,7 @@ const ACCENT_STYLES: Record<
   },
   violet: {
     nodeCompleted:
-      "border-violet bg-violet text-white shadow-[0_0_20px_rgba(167,139,250,0.45)]",
+      "border-violet bg-violet text-[var(--node-ink)] shadow-[0_0_20px_color-mix(in_srgb,var(--violet)_45%,transparent)]",
     nodeIdle:
       "border-border bg-card/90 text-muted-foreground hover:border-violet/60 hover:text-violet",
     spineActive: "from-violet/70 via-violet/35 to-border/40",
@@ -111,13 +119,92 @@ export function StepCard({
   const styles = ACCENT_STYLES[accent];
   const levelIndex = step.levelNumber - 1;
 
+  const rowRef = useRef<HTMLDivElement>(null);
+  const nodeRef = useRef<HTMLButtonElement>(null);
+  const spineRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const chipRef = useRef<HTMLSpanElement>(null);
+  const justCompletedRef = useRef(false);
+  useTilt(cardRef, { max: 2.5, lift: 2 });
+
+  // Scroll reveal: card tips up from below, node pops, spine segment draws with scroll
+  useGSAP(
+    () => {
+      ensureGsapRegistered();
+      const card = cardRef.current;
+      if (!card) return;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_OK, () => {
+        gsap.set(card, { transformPerspective: 1000, transformOrigin: "50% 0%" });
+        gsap.from(card, {
+          y: 32,
+          opacity: 0,
+          rotationX: 6,
+          duration: 0.8,
+          ease: "power3.out",
+          clearProps: "opacity",
+          onComplete: () => {
+            gsap.set(card, { transformOrigin: "50% 50%" });
+          },
+          scrollTrigger: { trigger: card, start: "top 88%", once: true },
+        });
+        if (nodeRef.current) {
+          gsap.from(nodeRef.current, {
+            scale: 0.6,
+            duration: 0.5,
+            delay: 0.1,
+            ease: "back.out(2.2)",
+            clearProps: "transform",
+            scrollTrigger: { trigger: card, start: "top 88%", once: true },
+          });
+        }
+        if (spineRef.current) {
+          gsap.fromTo(
+            spineRef.current,
+            { scaleY: 0 },
+            {
+              scaleY: 1,
+              ease: "none",
+              transformOrigin: "50% 0%",
+              scrollTrigger: { trigger: rowRef.current, start: "top 80%", end: "bottom 60%", scrub: true },
+            },
+          );
+        }
+      });
+      return () => mm.revert();
+    },
+    { scope: rowRef },
+  );
+
+  const handleToggle = () => {
+    if (!completed) {
+      justCompletedRef.current = true;
+      if (nodeRef.current) {
+        burstParticles(nodeRef.current, ACCENT_COLOR[accent]);
+        popElement(nodeRef.current);
+      }
+      flashClass(cardRef.current, "aurora-border", 1600);
+    }
+    onToggleComplete(resource.id, levelIndex);
+  };
+
+  // "Completed" chip slides in after a fresh completion
+  useEffect(() => {
+    if (!completed || !justCompletedRef.current) return;
+    justCompletedRef.current = false;
+    const chip = chipRef.current;
+    if (!chip || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.from(chip, { x: 8, opacity: 0, duration: 0.35, ease: "power3.out", clearProps: "transform,opacity" });
+  }, [completed]);
+
   return (
-    <div className="relative flex gap-3.5 sm:gap-5">
+    <div ref={rowRef} className="relative flex gap-3.5 sm:gap-5">
       {/* Vertical Illuminated Progress Spine */}
       <div className="relative flex shrink-0 flex-col items-center pt-1">
         <button
+          ref={nodeRef}
           type="button"
-          onClick={() => onToggleComplete(resource.id, levelIndex)}
+          onClick={handleToggle}
           aria-pressed={completed}
           aria-label={
             completed
@@ -126,7 +213,7 @@ export function StepCard({
           }
           title={completed ? "Completed — click to undo" : "Mark step complete"}
           className={cn(
-            "relative z-10 flex size-9 items-center justify-center rounded-full border-2 font-mono text-xs font-semibold transition-all duration-200 sm:size-10",
+            "relative z-10 flex size-9 items-center justify-center rounded-full border-2 font-mono text-xs font-semibold transition-[background-color,border-color,color,box-shadow] duration-200 sm:size-10",
             completed ? styles.nodeCompleted : styles.nodeIdle,
           )}
         >
@@ -139,6 +226,7 @@ export function StepCard({
 
         {!isLast && (
           <div
+            ref={spineRef}
             aria-hidden="true"
             className={cn(
               "mt-2 w-[2px] flex-1 rounded-full bg-gradient-to-b transition-colors duration-300",
@@ -150,11 +238,10 @@ export function StepCard({
 
       {/* Step Content Card */}
       <article
+        ref={cardRef}
         className={cn(
-          "dimension-glass group relative mb-5 flex-1 rounded-2xl p-5 transition-all duration-200 sm:p-6",
-          completed
-            ? "border-mint/30 ring-1 ring-mint/15"
-            : "hover:border-foreground/18",
+          "dimension-glass glass-hover group relative mb-5 flex-1 rounded-2xl p-5 sm:p-6",
+          completed && "border-mint/30 ring-1 ring-mint/15",
           isLast && "mb-0",
         )}
       >
@@ -193,7 +280,10 @@ export function StepCard({
           </Badge>
 
           {completed && (
-            <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-success-border bg-success-bg px-2.5 py-0.5 font-mono text-[11px] font-medium text-success-foreground">
+            <span
+              ref={chipRef}
+              className="ml-auto inline-flex items-center gap-1 rounded-full border border-success-border bg-success-bg px-2.5 py-0.5 font-mono text-[11px] font-medium text-success-foreground"
+            >
               <Check className="size-3" aria-hidden="true" />
               {t.step.completed}
             </span>
@@ -211,7 +301,7 @@ export function StepCard({
             >
               <span>{resource.title}</span>
               <ArrowUpRight
-                className="inline size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                className="inline size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-[translate,color] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
                 aria-hidden="true"
               />
             </a>
@@ -347,7 +437,7 @@ export function StepCard({
 
           <button
             type="button"
-            onClick={() => onToggleComplete(resource.id, levelIndex)}
+            onClick={handleToggle}
             aria-pressed={completed}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-medium transition-colors",
