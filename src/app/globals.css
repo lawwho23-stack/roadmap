@@ -871,3 +871,434 @@ html[data-intro="pending"] [data-hero-intro] {
   stroke-dasharray: 1 1;
   stroke-dashoffset: 0;
 }
+
+/* =====================================================================
+   AURORA CHRISTMAS — festive layer (html.festive). Sits on top of the
+   Aurora Terra identity and disappears completely when switched off.
+   ===================================================================== */
+html.festive {
+  --holly: #b3123a; /* 6.3:1 on #f4f8fb */
+  --holly-soft: rgba(179, 18, 58, 0.1);
+  --gold: #8a5a00; /* 5.9:1 on #f4f8fb */
+  --gold-bright: #e0a526;
+  --pine: #166534;
+  --snow: #ffffff;
+  --snow-shadow: rgba(10, 40, 70, 0.22);
+  --frosting: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 0H100V3.4C96 3.4 95.2 6.2 93 6.2S90 3.4 86 3.4 80.5 3.8 78.6 7.6 74.4 3.4 70 3.4H58.5C55.6 3.4 54.6 9 51.8 9S48.2 3.4 45 3.4H30.5C27.6 3.4 26.8 6.4 24.6 6.4S22 3.4 19 3.4H8.6C5.6 3.4 5 5.6 3.4 5.6S0 4 0 3.4Z'/%3E%3C/svg%3E");
+  --flake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 4l3 2 3-2M9 20l3-2 3 2'/%3E%3C/svg%3E");
+}
+html.festive.dark {
+  --holly: #ff6b81; /* 7.4:1 on #050a14 */
+  --holly-soft: rgba(255, 107, 129, 0.14);
+  --gold: #ffd27a; /* 13:1 on #050a14 */
+  --gold-bright: #ffcf5a;
+  --pine: #5fd38d;
+  --snow: #f4fbff;
+  --snow-shadow: rgba(0, 0, 0, 0.35);
+}
+
+html:not(.festive) .festive-only {
+  display: none !important;
+}
+
+/* ---------- Header string lights ---------- */
+.festive-lights {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 22px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.festive-lights > span {
+  position: relative;
+  flex: 0 0 auto;
+  width: 58px;
+  height: 9px;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--foreground) 26%, transparent);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.festive-lights > span > i {
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  width: 6px;
+  height: 9px;
+  margin-left: -3px;
+  border-radius: 45% 45% 50% 50% / 40% 40% 60% 60%;
+  background: var(--bulb);
+  box-shadow: 0 0 8px 1px var(--bulb), 0 0 16px 2px color-mix(in srgb, var(--bulb) 45%, transparent);
+  transform-origin: 50% -2px;
+  animation:
+    bulb-twinkle 2.6s ease-in-out infinite,
+    bulb-sway 3.4s ease-in-out infinite;
+  animation-delay: var(--delay), calc(var(--delay) * -1.3);
+}
+.festive-lights > span > i::before {
+  content: "";
+  position: absolute;
+  top: -2.5px;
+  left: 1px;
+  width: 4px;
+  height: 3px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--foreground) 45%, var(--background));
+}
+.festive-lights > span:nth-child(4n + 1) > i {
+  --bulb: #ff4d6d;
+}
+.festive-lights > span:nth-child(4n + 2) > i {
+  --bulb: #ffd166;
+}
+.festive-lights > span:nth-child(4n + 3) > i {
+  --bulb: #4bf0a8;
+}
+.festive-lights > span:nth-child(4n + 4) > i {
+  --bulb: #6fe3ff;
+}
+html:not(.dark) .festive-lights > span > i {
+  box-shadow: 0 0 6px var(--bulb);
+}
+@keyframes bulb-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.35;
+  }
+  60% {
+    opacity: 0.9;
+  }
+}
+@keyframes bulb-sway {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+/* ---------- Greeting + countdown ---------- */
+.festive-greeting {
+  background: linear-gradient(100deg, var(--gold) 0%, var(--holly) 35%, var(--aurora-1) 65%, var(--gold) 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: aurora-text 7s linear infinite alternate;
+}
+.festive-chip {
+  border-color: color-mix(in srgb, var(--holly) 35%, transparent) !important;
+  background: color-mix(in srgb, var(--holly-soft) 100%, var(--card)) !important;
+}
+
+/* ---------- BUTTONS: primary — frosting, candy-cane border, sparkle, jingle ---------- */
+html.festive .btn-primary {
+  position: relative;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(180deg, #047857, #065f46) padding-box,
+    repeating-linear-gradient(-45deg, var(--holly) 0 5px, var(--snow) 5px 10px) border-box;
+  background-size: auto, 14.14px 14.14px;
+  animation: candy-march 1.4s linear infinite;
+}
+html.festive.dark .btn-primary {
+  background:
+    linear-gradient(180deg, #7df7c2 0%, #4bf0a8 45%, #2fd893 100%) padding-box,
+    repeating-linear-gradient(-45deg, #ff4d6d 0 5px, var(--snow) 5px 10px) border-box;
+  background-size: auto, 14.14px 14.14px;
+}
+html.festive .btn-primary::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 7px;
+  border-radius: 999px 999px 0 0;
+  background: var(--frosting) top / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 0.5px var(--snow-shadow));
+  pointer-events: none;
+}
+html.festive .btn-primary:not(.cta-aurora)::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  background: var(--gold-bright);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  opacity: 0;
+  transform: scale(0.3) rotate(-30deg);
+  transition:
+    opacity 0.25s ease,
+    transform 0.45s var(--ease-out-quint);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  html.festive .btn-primary:hover {
+    animation:
+      candy-march 1.4s linear infinite,
+      jingle 0.55s ease-in-out;
+  }
+  html.festive .btn-primary:not(.cta-aurora):hover::after {
+    opacity: 1;
+    transform: scale(1) rotate(20deg);
+  }
+}
+html.festive .cta-aurora-ring {
+  background: repeating-linear-gradient(-45deg, #ff4d6d 0 6px, var(--snow) 6px 12px, #4bf0a8 12px 18px, var(--snow) 18px 24px);
+  background-size: 33.94px 33.94px;
+  opacity: 0.85;
+  animation: candy-march-lg 2.4s linear infinite;
+}
+@keyframes candy-march {
+  to {
+    background-position:
+      0 0,
+      14.14px 0;
+  }
+}
+@keyframes candy-march-lg {
+  to {
+    background-position: 33.94px 0;
+  }
+}
+@keyframes jingle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-4deg);
+  }
+  40% {
+    transform: rotate(3.5deg);
+  }
+  60% {
+    transform: rotate(-2.5deg);
+  }
+  80% {
+    transform: rotate(1.5deg);
+  }
+}
+
+/* ---------- BUTTONS: soft (outline / secondary / chips / toggles) — snow dust + holly berries ---------- */
+html.festive .btn-soft,
+html.festive .festive-dust {
+  position: relative;
+  box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--snow) 70%, transparent);
+  transition:
+    box-shadow 0.3s var(--ease-out-quint),
+    border-color 0.3s var(--ease-out-quint),
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+html.festive:not(.dark) .btn-soft,
+html.festive:not(.dark) .festive-dust {
+  box-shadow: inset 0 1.5px 0 #fff, 0 1px 0 rgba(10, 40, 70, 0.04);
+}
+html.festive .btn-soft::after,
+html.festive .festive-dust::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 9px;
+  width: 11px;
+  height: 7px;
+  background:
+    radial-gradient(circle at 28% 62%, var(--holly) 0 2.1px, transparent 2.6px),
+    radial-gradient(circle at 62% 70%, color-mix(in srgb, var(--holly) 80%, #000) 0 2.1px, transparent 2.6px),
+    radial-gradient(ellipse 4px 2px at 75% 25%, var(--pine) 0 98%, transparent 100%);
+  pointer-events: none;
+  transition: filter 0.3s ease;
+}
+html.festive .btn-soft:hover,
+html.festive .festive-dust:hover,
+html.festive .festive-dust[aria-pressed="true"],
+html.festive .festive-dust.pill-active {
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in srgb, var(--snow) 75%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--gold-bright) 40%, transparent),
+    0 0 18px -6px var(--gold-bright);
+}
+html.festive .btn-soft:hover::after,
+html.festive .festive-dust:hover::after,
+html.festive .festive-dust[aria-pressed="true"]::after {
+  filter: drop-shadow(0 0 3px var(--holly));
+}
+
+/* ---------- Progress bars + rings: candy-cane overlay ---------- */
+html.festive .progress-aurora::before,
+html.festive .progress-l1::before,
+html.festive .progress-l2::before,
+html.festive .progress-l3::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -17px;
+  right: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, #ff4d6d 70%, transparent) 0 4px,
+    rgba(255, 255, 255, 0.55) 4px 8px,
+    transparent 8px 12px
+  );
+  animation: candy-slide 1.1s linear infinite;
+}
+@keyframes candy-slide {
+  to {
+    transform: translateX(16.97px);
+  }
+}
+.ring-candy {
+  display: none;
+}
+html.festive .ring-candy {
+  display: inline;
+}
+
+/* ---------- Journey: ornament baubles + garland ---------- */
+html.festive .journey-bauble {
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.55) 0 7%, transparent 26%),
+    radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--bauble) 38%, var(--background)) 0%, var(--background) 78%);
+  box-shadow:
+    0 8px 22px -8px var(--bauble),
+    inset 0 -6px 12px -6px color-mix(in srgb, var(--bauble) 60%, transparent);
+  transform-origin: 50% -10px;
+  animation: bauble-sway 4.2s ease-in-out infinite;
+  animation-delay: var(--sway-delay, 0s);
+}
+html.festive .journey-bauble::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 12px;
+  height: 7px;
+  margin-left: -6px;
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(90deg, #a87412, #ffd27a 45%, #a87412);
+  box-shadow: 0 -4px 0 -2px transparent;
+}
+html.festive .journey-bauble::after {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border: 1.5px solid #d9a440;
+  border-radius: 50%;
+}
+@keyframes bauble-sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+.journey-garland {
+  display: none;
+}
+html.festive .journey-garland {
+  display: inline;
+  animation: garland-twinkle 2.2s ease-in-out infinite alternate;
+}
+@media (min-width: 1024px) {
+  html.festive .journey-garland-v {
+    display: none;
+  }
+}
+html.festive .journey-garland-alt {
+  animation-delay: -1.1s;
+}
+@keyframes garland-twinkle {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Completion confetti + gift ---------- */
+.burst-confetti {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 1px;
+  background: currentColor;
+}
+.burst-flake {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  background: var(--flake) center / contain no-repeat;
+  filter: drop-shadow(0 0 2px rgba(111, 227, 255, 0.8));
+}
+html:not(.dark) .burst-flake {
+  filter: drop-shadow(0 0 1.5px rgba(3, 105, 161, 0.9));
+}
+.burst-gift {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  color: var(--holly);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--gold-bright) 70%, transparent));
+}
+
+/* ---------- Cursor snow trail ---------- */
+.snow-trail-flake {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  pointer-events: none;
+  background: var(--flake) center / contain no-repeat;
+  filter: drop-shadow(0 0 3px rgba(111, 227, 255, 0.85));
+}
+html:not(.dark) .snow-trail-flake {
+  filter: drop-shadow(0 0 1.5px rgba(3, 105, 161, 0.9));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-lights > span > i,
+  .festive-greeting,
+  html.festive .btn-primary,
+  html.festive .btn-primary:hover,
+  html.festive .cta-aurora-ring,
+  html.festive .journey-bauble,
+  html.festive .journey-garland,
+  html.festive .progress-aurora::before,
+  html.festive .progress-l1::before,
+  html.festive .progress-l2::before,
+  html.festive .progress-l3::before {
+    animation: none !important;
+  }
+  .festive-lights > span > i {
+    transform: none;
+  }
+  .snow-trail-flake {
+    display: none;
+  }
+}

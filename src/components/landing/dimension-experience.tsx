@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ChevronDown, Compass, Library, Send, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { ArrowDown, ChevronDown, Compass, Gift, Library, Send, ShieldCheck, Sparkles, Star, TreePine } from "lucide-react";
 
 import { ALL_STEPS, ROADMAP_LEVELS } from "@/data/roadmap";
 import { useLanguage } from "@/hooks/use-language";
 import { useLearningProgress } from "@/hooks/use-learning-progress";
-import { dimensionState, triggerCelebration, triggerDimensionPulse } from "@/components/three/dimension-state";
+import { festiveYear, getFestiveCountdown, useFestive, type FestiveCountdown } from "@/hooks/use-festive";
+import { dimensionState, triggerCelebration, triggerDimensionPulse, triggerSleigh } from "@/components/three/dimension-state";
 import { DimensionCanvas } from "@/components/three/dimension-canvas";
 import {
   ensureGsapRegistered,
@@ -16,7 +17,7 @@ import {
   SplitText,
   useGSAP,
 } from "@/components/motion/gsap-register";
-import { CursorGlow, flashClass, useMagnetic, useTilt } from "@/components/motion/interactions";
+import { burstParticles, CursorGlow, flashClass, SnowTrail, useMagnetic, useTilt } from "@/components/motion/interactions";
 import { GitHubIcon, SiteHeader, type ActiveSection } from "@/components/landing/site-header";
 import { JourneyOverview } from "@/components/landing/journey-overview";
 import { Logo } from "@/components/logo";
@@ -127,6 +128,22 @@ function splitGradientLine(line: HTMLElement) {
   };
 }
 
+/** Festive greeting: per-char gradient flip for Latin text, whole-line rise for Burmese (never split). */
+function revealGreeting(line: HTMLElement, burmese: boolean, tl: gsap.core.Timeline, at: number) {
+  if (burmese) {
+    tl.from(line, { y: 14, opacity: 0, duration: 0.8, ease: "expo.out", clearProps: "transform,opacity" }, at);
+    return null;
+  }
+  const { split, revert } = splitGradientLine(line);
+  gsap.set(split.chars, { transformPerspective: 500, transformOrigin: "50% 100%" });
+  tl.from(
+    split.chars,
+    { yPercent: 90, rotationX: -60, opacity: 0, duration: 0.8, ease: "expo.out", stagger: 0.016, onComplete: revert },
+    at,
+  );
+  return revert;
+}
+
 export function DimensionExperience() {
   const containerRef = useRef<HTMLDivElement>(null);
   const warpSectionRef = useRef<HTMLElement>(null);
@@ -146,6 +163,24 @@ export function DimensionExperience() {
   const [activeLevelIndex, setActiveLevelIndex] = useState(0);
   const [activeSection, setActiveSection] = useState<ActiveSection>("hero");
   const { lang, setLang, t } = useLanguage();
+  const { festive, ready: festiveReady, setFestive } = useFestive();
+  const greetingRef = useRef<HTMLParagraphElement>(null);
+  // Rendered on the server too (no layout shift); the text is re-checked every minute on the client
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const countdown: FestiveCountdown = getFestiveCountdown(now);
+  const greetingYear = festiveYear(now);
+
+  const countdownLabel =
+    countdown.kind === "countdown"
+        ? t.festive.countdown(countdown.days)
+        : countdown.kind === "christmas"
+          ? t.festive.christmasDay
+          : t.festive.newYear(countdown.year);
 
   const navLevelLabels = [t.nav.level01, t.nav.level02, t.nav.level03] as const;
   const heroStats = [
@@ -185,6 +220,7 @@ export function DimensionExperience() {
     if (prev !== null && prev < overall.total && overall.completed === overall.total && overall.total > 0) {
       flashClass(progressChipRef.current, "chip-dawn", 4000);
       triggerCelebration();
+      if (document.documentElement.classList.contains("festive")) triggerSleigh();
     }
   }, [hydrated, overall.completed, overall.total]);
 
@@ -415,6 +451,17 @@ export function DimensionExperience() {
         // Scene "dawns up" alongside the UI (the scene also self-ramps; this only gates it further)
         tl.fromTo(dimensionState, { introProgress: 0 }, { introProgress: 1, duration: 2.2, ease: "power2.out" }, 0);
         tl.from(eyebrow, { y: 12, scale: 0.96, opacity: 0, duration: 0.55 }, 0.15);
+        const greeting = q("[data-intro-greeting]")[0];
+        if (greeting && root.classList.contains("festive")) {
+          let myLang = false;
+          try {
+            myLang = window.localStorage.getItem("ac-lang") === "my";
+          } catch {
+            myLang = false;
+          }
+          const revert = revealGreeting(greeting, myLang, tl, 0.25);
+          if (revert) reverts.push(revert);
+        }
 
         if (h1 && lines.length) {
           let savedLang: string | null = null;
@@ -486,6 +533,28 @@ export function DimensionExperience() {
     { scope: containerRef },
   );
 
+  // Festive greeting reveal when the user switches the festive theme ON (initial load is part of the hero intro)
+  const prevFestiveRef = useRef<boolean | null>(null);
+  useGSAP(
+    () => {
+      if (!festiveReady) return;
+      const prev = prevFestiveRef.current;
+      prevFestiveRef.current = festive;
+      const line = greetingRef.current;
+      if (prev === null || prev || !festive || !line) return;
+      ensureGsapRegistered();
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_OK, () => revealGreeting(line, lang === "my", gsap.timeline(), 0.05));
+      return () => mm.revert();
+    },
+    { dependencies: [festive, festiveReady] },
+  );
+
+  const handleSleighChip = (e: React.MouseEvent<HTMLButtonElement>) => {
+    triggerSleigh();
+    burstParticles(e.currentTarget, "var(--gold-bright)");
+  };
+
   // Language switch: re-reveal the headline lines (no char split, safe for Burmese)
   const firstLangRef = useRef(true);
   useGSAP(
@@ -542,7 +611,10 @@ export function DimensionExperience() {
         onNavigate={scrollToElement}
         onReset={resetProgress}
         chipRef={progressChipRef}
+        festive={festive}
+        onToggleFestive={() => setFestive(!festive)}
       />
+      <SnowTrail active={festive} />
 
       <main className="relative z-10">
         {/* ============================================================
@@ -550,15 +622,44 @@ export function DimensionExperience() {
            ============================================================ */}
         <section className="relative flex min-h-[calc(100svh-4rem)] flex-col justify-between py-12 sm:py-16">
           <div className="page-container my-auto flex flex-col items-center text-center">
-            {/* Eyebrow Pill */}
-            <span
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {/* Eyebrow Pill */}
+              <span
+                data-hero-intro
+                data-intro-eyebrow
+                className="inline-flex items-center gap-2.5 rounded-full border border-border bg-card/70 px-4 py-1.5 font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-xl"
+              >
+                <span className="eyebrow-dot" aria-hidden="true" />
+                {t.hero.eyebrow}
+              </span>
+              <button
+                type="button"
+                onClick={handleSleighChip}
+                title={t.festive.sleighHint}
+                className={cn(
+                  "festive-only festive-chip festive-dust relative inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[11px] font-medium text-foreground shadow-xs backdrop-blur-xl transition-transform hover:-translate-y-0.5",
+                  lang === "my" ? "leading-[1.6]" : "font-mono tracking-[0.04em]",
+                )}
+              >
+                <Gift className="size-3.5 text-[var(--holly)]" aria-hidden="true" />
+                <span suppressHydrationWarning>{countdownLabel}</span>
+                <span className="sr-only"> — {t.festive.sleighHint}</span>
+              </button>
+            </div>
+
+            <p
+              key={`greeting-${lang}`}
+              ref={greetingRef}
               data-hero-intro
-              data-intro-eyebrow
-              className="inline-flex items-center gap-2.5 rounded-full border border-border bg-card/70 px-4 py-1.5 font-mono text-[11px] font-medium tracking-[0.06em] text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-xl"
+              data-intro-greeting
+              suppressHydrationWarning
+              className={cn(
+                "festive-only festive-greeting mt-6 max-w-3xl text-[clamp(1.5rem,3.2vw,2.1rem)] font-medium tracking-[-0.02em]",
+                lang === "my" && "text-[clamp(1.3rem,2.8vw,1.8rem)] leading-[1.6] tracking-normal",
+              )}
             >
-              <span className="eyebrow-dot" aria-hidden="true" />
-              {t.hero.eyebrow}
-            </span>
+              {t.festive.greeting(greetingYear)}
+            </p>
 
             {/* Display Headline (SplitText reveal; accessible name lives on the h1) */}
             <h1
@@ -864,6 +965,15 @@ export function DimensionExperience() {
               <p className={cn("inline-flex items-center gap-1.5 text-xs text-muted-foreground/90", lang === "my" && "leading-[1.75]")}>
                 <ShieldCheck className="size-3.5 shrink-0 text-mint" aria-hidden="true" />
                 <span>{t.privacy.short}</span>
+              </p>
+              <p
+                className={cn(
+                  "festive-only inline-flex items-center gap-1.5 text-xs font-medium text-[var(--holly)]",
+                  lang === "my" && "leading-[1.75]",
+                )}
+              >
+                <TreePine className="size-3.5 shrink-0 text-[var(--pine)]" aria-hidden="true" />
+                <span>{t.festive.footer}</span>
               </p>
             </div>
 

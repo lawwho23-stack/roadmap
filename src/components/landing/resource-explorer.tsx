@@ -53,7 +53,7 @@ const LEVEL_COLORS: Record<number, string> = {
 };
 
 const PILL_BASE =
-  "rounded-full border px-3 py-1 font-mono text-[11px] font-medium transition-[border-color,background-color,box-shadow,color] duration-200";
+  "festive-dust rounded-full border px-3 py-1 font-mono text-[11px] font-medium transition-[border-color,background-color,box-shadow,color] duration-200";
 const PILL_IDLE =
   "border-border bg-background/45 text-muted-foreground hover:text-foreground";
 
@@ -472,7 +472,7 @@ function ExplorerCard({
             onClick={handleComplete}
             aria-pressed={completed}
             className={cn(
-              "relative inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
+              "festive-dust relative inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
               completed
                 ? "border-success-border bg-success-bg text-success-foreground"
                 : "border-border bg-background/45 text-muted-foreground hover:border-foreground/20 hover:text-foreground",
@@ -487,7 +487,7 @@ function ExplorerCard({
             onClick={() => onToggleBookmark(resource.id)}
             aria-pressed={bookmarked}
             className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
+              "festive-dust inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
               bookmarked
                 ? "border-indigo/35 bg-indigo-soft text-indigo"
                 : "border-border bg-background/45 text-muted-foreground hover:border-foreground/20 hover:text-foreground",

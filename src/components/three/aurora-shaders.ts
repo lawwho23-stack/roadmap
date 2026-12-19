@@ -268,6 +268,9 @@ export const RIBBON_FRAG = /* glsl */ `
   uniform vec3 uHigh;
   uniform vec3 uTop;
   uniform float uHemWhite;
+  uniform float uFestive;
+  uniform vec3 uFringe;
+  uniform vec3 uGlint;
   varying vec2 vUv;
   varying float vEdge;
   varying float vFade;
@@ -296,6 +299,17 @@ export const RIBBON_FRAG = /* glsl */ `
     vec2 sc = gl_FragCoord.xy / uResolution - 0.5;
     float cm = exp(-pow(sc.x / uCenterWidth, 2.0)) * (1.0 - smoothstep(0.2, 0.5, sc.y));
     a *= 1.0 - uCenterDim * cm;
+
+    // Festive: crimson upper fringe (oxygen-red, as in real high auroras) + gold glints
+    if (uFestive > 0.001) {
+      float fr = smoothstep(0.3, 0.8, v) * uFestive;
+      col = mix(col, uFringe, fr * 0.85);
+      a *= 1.0 + fr * 0.6;
+      float g = pow(vnoise(rc(vUv.x, 260.0) + vec2(uTime * 0.5 + vSeed * 3.0, v * 9.0)), 26.0) * uFestive;
+      g *= smoothstep(0.02, 0.2, v) * (1.0 - smoothstep(0.55, 0.85, v));
+      col = mix(col, uGlint, clamp(g * 4.0, 0.0, 1.0));
+      a += g * 1.4 * vEdge * vFade * uIntensity * (1.0 - uCenterDim * cm);
+    }
 
     gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
     ${OUTPUT}
@@ -485,6 +499,7 @@ export const PLANET_FRAG = /* glsl */ `
   uniform float uNightLift;
   uniform vec3 uFocus;
   uniform float uDim;
+  uniform float uFestive;
   varying vec3 vN;
   varying vec3 vNW;
   varying vec3 vWorld;
@@ -543,8 +558,23 @@ export const PLANET_FRAG = /* glsl */ `
     float night = 1.0 - smoothstep(-0.3, 0.12, ndl);
 
     vec3 surf = mix(albedo, vec3(0.92, 0.96, 1.0), cloud);
+    // Festive: a bigger polar snow cap
+    float capEdge = mix(0.95, 0.83, uFestive) + (c - 0.5) * 0.12 + (detail - 0.5) * 0.03;
+    float cap = smoothstep(capEdge, capEdge + 0.015, n.y) * smoothstep(0.0, 0.3, uFestive);
+    surf = mix(surf, uIce * 1.12 + 0.04, cap);
     vec3 col = surf * (diff + uNightLift) + spec * vec3(0.85, 0.95, 1.0);
     col += emis * (0.25 + 0.75 * night) * (1.0 - cloud * 0.7);
+
+    // Festive: warm fairy lights twinkling across the land, brightest on the night side
+    if (uFestive > 0.001) {
+      vec3 q = n * 34.0;
+      float hsh = hash13(floor(q) + 7.0);
+      float dl = smoothstep(0.3, 0.0, length(fract(q) - 0.5)) * step(0.8, hsh);
+      float landish = max(land * w.y, max(iceMask * w.x, cland * w.z));
+      vec3 lc = hsh > 0.95 ? vec3(1.0, 0.3, 0.36) : hsh > 0.9 ? vec3(0.4, 1.0, 0.62) : hsh > 0.85 ? vec3(0.45, 0.75, 1.0) : vec3(1.0, 0.78, 0.4);
+      float tw = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.5 + hsh * 3.0) + hsh * 90.0), 2.0);
+      col += lc * dl * tw * (0.12 + 0.88 * night) * uFestive * 3.2 * (1.0 - cloud * 0.8) * (0.35 + 0.65 * landish);
+    }
 
     float fres = pow(1.0 - max(dot(NW, V), 0.0), 4.0);
     col += uAtmo * fres * (0.1 + 0.6 * smoothstep(-0.35, 0.5, ndl));

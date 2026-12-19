@@ -14,6 +14,8 @@ type Stats = { completed: number; total: number; percent: number };
 
 const LEVEL_COLORS = ["var(--mint)", "var(--indigo)", "var(--violet)"] as const;
 const LEVEL_TEXT = ["text-mint", "text-indigo", "text-violet"] as const;
+/** Festive ornament tints: holly red, gold, aurora violet. */
+const BAUBLE_COLORS = ["#ff4d6d", "#e0a526", "#8b8cff"] as const;
 
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -46,7 +48,10 @@ function JourneyNode({
   return (
     <li data-journey-node className="relative flex gap-4 lg:flex-col lg:items-center lg:gap-0">
       {/* Marker sits on the path */}
-      <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-full bg-background/80 backdrop-blur-md">
+      <span
+        className="journey-bauble relative z-10 flex size-14 shrink-0 items-center justify-center rounded-full bg-background/80 backdrop-blur-md"
+        style={{ ["--bauble" as string]: BAUBLE_COLORS[index], ["--sway-delay" as string]: `${index * -1.4}s` }}
+      >
         <ProgressRing percent={stats.percent} size={52} stroke={3} color={color}>
           <span className={cn("font-mono text-sm font-semibold", LEVEL_TEXT[index])}>{level.code}</span>
         </ProgressRing>
@@ -233,7 +238,7 @@ export function JourneyOverview({
                 onClick={onReset}
                 aria-label="Reset local learning progress"
                 title={t.hud.reset}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 font-mono text-[10px] whitespace-nowrap text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
+                className="festive-dust inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card/60 px-2 py-0.5 font-mono text-[10px] whitespace-nowrap text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
               >
                 <RotateCcw className="size-3" aria-hidden="true" />
                 {t.hud.reset}
@@ -297,6 +302,30 @@ export function JourneyOverview({
             vectorEffect="non-scaling-stroke"
             style={{ filter: "drop-shadow(0 0 6px color-mix(in srgb, var(--aurora-2) 60%, transparent))" }}
           />
+          {/* Festive garland of light dots along the path */}
+          <path
+            className="journey-garland"
+            d="M100 33 C 170 -1, 230 67, 300 33 S 430 -1, 500 33"
+            fill="none"
+            stroke="var(--gold-bright)"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray="0 22"
+            vectorEffect="non-scaling-stroke"
+            style={{ filter: "drop-shadow(0 0 4px var(--gold-bright))" }}
+          />
+          <path
+            className="journey-garland journey-garland-alt"
+            d="M100 33 C 170 -1, 230 67, 300 33 S 430 -1, 500 33"
+            fill="none"
+            stroke="#ff4d6d"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray="0 22"
+            strokeDashoffset="11"
+            vectorEffect="non-scaling-stroke"
+            style={{ filter: "drop-shadow(0 0 4px #ff4d6d)" }}
+          />
         </svg>
 
         {/* Mobile/tablet: vertical line behind the markers */}
@@ -308,6 +337,11 @@ export function JourneyOverview({
           ref={lineRef}
           aria-hidden="true"
           className="pointer-events-none absolute top-7 bottom-7 left-7 w-[2px] -translate-x-1/2 bg-[linear-gradient(180deg,var(--aurora-1),var(--aurora-2),var(--aurora-3))] lg:hidden"
+        />
+
+        <span
+          aria-hidden="true"
+          className="journey-garland journey-garland-v pointer-events-none absolute top-7 bottom-7 left-7 w-1 -translate-x-1/2 bg-[radial-gradient(circle,var(--gold-bright)_1.6px,transparent_2.2px)] bg-[length:4px_18px] lg:hidden"
         />
 
         <ol className="relative grid gap-5 lg:grid-cols-3 lg:gap-6">

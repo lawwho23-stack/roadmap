@@ -30,6 +30,10 @@ export type DimensionState = {
   overviewFocus: number;
   /** Optional level-100% / all-complete celebration [0..1], decayed by the render loop (~2.5s). */
   celebrateIntensity?: number;
+  /** Festive "Aurora Christmas" layer on/off (the scene fades it in/out smoothly). */
+  festive: boolean;
+  /** Increment to request one Santa sleigh fly-by (festive only). */
+  sleighTrigger: number;
 };
 
 export const dimensionState: DimensionState = {
@@ -44,7 +48,14 @@ export const dimensionState: DimensionState = {
   overviewFocus: 0,
   introProgress: 1,
   celebrateIntensity: 0,
+  festive: false,
+  sleighTrigger: 0,
 };
+
+/** Request one sleigh fly-by across the sky (played only while festive). */
+export function triggerSleigh() {
+  dimensionState.sleighTrigger += 1;
+}
 
 export function triggerDimensionPulse(levelIndex: number) {
   dimensionState.pulseLevelIndex = Math.max(0, Math.min(2, levelIndex));
