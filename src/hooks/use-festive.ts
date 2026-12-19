@@ -36,7 +36,20 @@ export function festiveYear(date = new Date()) {
 }
 
 /**
- * Seasonal festive theme with a persisted user override (`ac-festive` = "on" | "off").
+ * Stored override format: "on:<festiveYear>" | "off:<festiveYear>". An override only counts during the
+ * season it was made in, so the seasonal default comes back every December and never leaks into summer.
+ * Must stay in sync with the inline head script in src/app/layout.tsx.
+ */
+export function resolveFestive(stored: string | null, date = new Date()): boolean {
+  const inSeason = isFestiveSeason(date);
+  if (!inSeason) return false;
+  const match = stored ? /^(on|off):(\d{4})$/.exec(stored) : null;
+  if (match && Number(match[2]) === festiveYear(date)) return match[1] === "on";
+  return true;
+}
+
+/**
+ * Seasonal festive theme with a season-scoped user override (`ac-festive`, see resolveFestive).
  * Mirrors the state onto <html class="festive"> (CSS) and dimensionState.festive (3D scene).
  * The inline head script applies the class before hydration, so there is no flash.
  */
@@ -51,7 +64,7 @@ export function useFestive() {
     } catch {
       pref = null;
     }
-    const on = pref === "on" ? true : pref === "off" ? false : isFestiveSeason();
+    const on = resolveFestive(pref);
     dimensionState.festive = on;
     setFestiveState(on);
     setReady(true);
@@ -64,9 +77,15 @@ export function useFestive() {
   }, [festive, ready]);
 
   const setFestive = useCallback((next: boolean) => {
+    // Apply the class synchronously so layout effects that run on this re-render
+    // (e.g. the greeting reveal) can already measure the now-visible festive elements.
+    document.documentElement.classList.toggle("festive", next);
     setFestiveState(next);
     try {
-      window.localStorage.setItem(FESTIVE_STORAGE_KEY, next ? "on" : "off");
+      const now = new Date();
+      // Outside the season a choice is not persisted for the next one.
+      const tag = isFestiveSeason(now) ? String(festiveYear(now)) : "off-season";
+      window.localStorage.setItem(FESTIVE_STORAGE_KEY, `${next ? "on" : "off"}:${tag}`);
     } catch {
       // Ignore storage errors
     }
