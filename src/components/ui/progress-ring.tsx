@@ -50,8 +50,30 @@ export function ProgressRing({
             opacity: clamped > 0 ? 1 : 0,
           }}
         />
+        {/* Festive candy-cane stripes over the progress arc (CSS shows it only under html.festive) */}
+        {clamped > 3 && (
+          <circle
+            className="ring-candy"
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="#ff4d6d"
+            strokeOpacity={0.9}
+            strokeWidth={stroke * 0.7}
+            pathLength={100}
+            strokeDasharray={candyDash(clamped)}
+          />
+        )}
       </svg>
       {children && <span className="absolute inset-0 flex items-center justify-center">{children}</span>}
     </span>
   );
+}
+
+/** Dash pattern of short red stripes covering only the first `percent` of the ring. */
+function candyDash(percent: number) {
+  const stripes = Math.max(1, Math.floor((percent - 1) / 4));
+  // Even-length list (SVG doubles odd lists): stripes, then a long gap for the rest of the ring
+  return `${Array.from({ length: stripes }, () => "1.6 2.4").join(" ")} 0 100`;
 }

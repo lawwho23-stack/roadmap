@@ -12,7 +12,9 @@ import {
   mergeTerrain,
   buildRings,
   type RibbonDef,
+  type RidgeOptions,
 } from "./aurora-geometry";
+import { FestiveLayer } from "./festive-layer";
 import {
   ATMO_FRAG,
   ATMO_VERT,
@@ -43,6 +45,8 @@ import { dimensionState } from "./dimension-state";
  * Act II (warp)  — the camera rises off the ridge, through the curtains, into orbit.
  * Act III (realm)— a living planet; the biome of the active level (Glacier, Ocean &
  *                  Boreal Forest, Aurora Crystal) turns to face the camera.
+ * Festive        — optional "Aurora Christmas" layer (snow, pines, fairy lights, sleigh,
+ *                  crimson aurora fringe, planet snow cap) — see festive-layer.ts.
  */
 export interface DimensionSceneOptions {
   isDark?: boolean;
@@ -108,6 +112,8 @@ const THEME_COLORS = {
   ringMid: ["#8B8CFF", "#5B45D6"],
   ringHigh: ["#6FE3FF", "#0E7490"],
   atmo: ["#6FE3FF", "#8FD3F0"],
+  fringe: ["#FF3D6E", "#BE123C"],
+  glint: ["#FFD27A", "#B7791F"],
 } as const satisfies Record<string, Pair>;
 
 /** Colours that also depend on the active level (L1 / L2 / L3). */
@@ -272,6 +278,7 @@ export class DimensionScene {
   private readonly sparks: THREE.Points;
   private readonly sparkU: Uniforms;
   private readonly additiveMaterials: THREE.ShaderMaterial[] = [];
+  private readonly festive: FestiveLayer;
 
   // planet layout (recomputed on resize)
   private readonly planetPos = new THREE.Vector3();
@@ -414,11 +421,12 @@ export class DimensionScene {
       side: THREE.DoubleSide,
     });
     const lo = this.lowTier;
+    const nearRidge: RidgeOptions = {
+      width: 300, depth: 50, segX: lo ? 70 : 150, segZ: lo ? 12 : 26,
+      height: 13, seed: 3.1, z: -62, channel: 22, freq: 0.018,
+    };
     const nearGeo = mergeTerrain([
-      buildRidge(simplex, {
-        width: 300, depth: 50, segX: lo ? 70 : 150, segZ: lo ? 12 : 26,
-        height: 13, seed: 3.1, z: -62, channel: 22, freq: 0.018,
-      }),
+      buildRidge(simplex, nearRidge),
       buildForeground(simplex, lo ? 50 : 110, lo ? 8 : 16),
     ]);
     const midGeo = buildRidge(simplex, {
@@ -475,6 +483,9 @@ export class DimensionScene {
       uIntensity: { value: 1 },
       uCenterDim: { value: 0.5 },
       uHemWhite: { value: 0.35 },
+      uFestive: { value: 0 },
+      uFringe: { value: this.col.fringe },
+      uGlint: { value: this.col.glint },
       uCenterWidth: { value: 0.24 },
       uResolution: { value: resolution },
       uLow: { value: this.col.auroraLow },
@@ -527,6 +538,22 @@ export class DimensionScene {
     this.motes.renderOrder = 5;
     this.scene.add(this.motes);
 
+    /* ----------------------------------------------------------- festive */
+    this.scene.add(this.camera); // the sleigh flies in camera space
+    this.festive = new FestiveLayer({
+      scene: this.scene,
+      ground: this.ground,
+      camera: this.camera,
+      simplex,
+      nearRidge,
+      lowTier: lo,
+      pixelRatio: dpr,
+      aspect: this.aspect,
+      terrain: this.terrainU,
+      additive: this.additiveMaterials,
+    });
+    this.festive.syncTrigger(dimensionState.sleighTrigger ?? 0);
+
     /* ------------------------------------------------------------ planet */
     this.planetU = {
       uSunDir: { value: this.sunDir },
@@ -550,6 +577,7 @@ export class DimensionScene {
       uNightLift: { value: 0.03 },
       uFocus: { value: this.levelW },
       uDim: { value: 1 },
+      uFestive: { value: 0 },
     };
     const planet = new THREE.Mesh(
       new THREE.SphereGeometry(PLANET_RADIUS, lo ? 64 : 112, lo ? 48 : 80),
@@ -613,6 +641,9 @@ export class DimensionScene {
       uIntensity: { value: 1 },
       uCenterDim: { value: 0 },
       uHemWhite: { value: 0.35 },
+      uFestive: { value: 0 },
+      uFringe: { value: this.col.fringe },
+      uGlint: { value: this.col.glint },
       uCenterWidth: { value: 0.24 },
       uResolution: { value: resolution },
       uLow: { value: this.lvl.ovalLow },
@@ -639,6 +670,9 @@ export class DimensionScene {
       uIntensity: { value: 0 },
       uCenterDim: { value: 0 },
       uHemWhite: { value: 0.35 },
+      uFestive: { value: 0 },
+      uFringe: { value: this.col.fringe },
+      uGlint: { value: this.col.glint },
       uCenterWidth: { value: 0.24 },
       uResolution: { value: resolution },
       uLow: { value: this.col.ringLow },
@@ -750,6 +784,7 @@ export class DimensionScene {
     (this.ribbonU.uResolution.value as THREE.Vector2).set(width * this.pixelRatio, height * this.pixelRatio);
     for (const u of [this.starU, this.moteU, this.sparkU, this.biomeU]) u.uPixelRatio.value = this.pixelRatio;
     this.layoutPlanet();
+    this.festive.resize(this.aspect, this.pixelRatio);
     this.needsStatic = true;
     this.lastInput = performance.now();
     if (this.reducedMotion || this.rafId === null) this.renderFrame(0, performance.now());
@@ -760,6 +795,7 @@ export class DimensionScene {
     this.disposed = true;
     this.stopLoop();
     document.removeEventListener("visibilitychange", this.handleVisibility);
+    this.festive.dispose();
 
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
@@ -970,7 +1006,7 @@ export class DimensionScene {
 
     if (this.reducedMotion) {
       // Static frame per act / level / theme, re-rendered at most ~4 fps.
-      const sig = `${s.warpProgress < 0.5 ? 0 : 1}|${s.activeLevelIndex}|${(s.overviewFocus ?? 0) > 0.5 ? 1 : 0}|${s.realmProgress > 0.01 ? 1 : 0}|${this.isDark ? 1 : 0}|${this.width}x${this.height}`;
+      const sig = `${s.warpProgress < 0.5 ? 0 : 1}|${s.activeLevelIndex}|${(s.overviewFocus ?? 0) > 0.5 ? 1 : 0}|${s.realmProgress > 0.01 ? 1 : 0}|${this.isDark ? 1 : 0}|${s.festive ? 1 : 0}|${this.width}x${this.height}`;
       if ((sig !== this.staticSignature || this.needsStatic) && now - this.lastRender > 250) {
         this.staticSignature = sig;
         this.needsStatic = false;
@@ -982,7 +1018,7 @@ export class DimensionScene {
     }
 
     // Drop to ~30 fps after 5 s without input.
-    const idle = now - this.lastInput > 5000;
+    const idle = now - this.lastInput > 5000 && !this.festive.busy;
     if (idle && now - this.lastRender < 31) return;
 
     const dt = Math.min((now - this.lastFrame) / 1000, 0.05);
@@ -1166,6 +1202,22 @@ export class DimensionScene {
     this.moteU.uTime.value = time;
     this.moteU.uStretch.value = this.stretch;
     this.moteU.uOpacity.value = this.scalar.moteOpacity * (1 - 0.7 * planetFade) * (0.4 + 0.6 * intro);
+
+    // --- festive layer ------------------------------------------------------------
+    this.festive.update(s, {
+      dt,
+      time,
+      reduced,
+      themeMix: this.themeMix,
+      warp: w,
+      worldFade,
+      aspect: this.aspect,
+    });
+    const fm = this.festive.mix;
+    const fms = fm * fm * (3 - 2 * fm);
+    ribbon.uFestive.value = fms;
+    this.planetU.uFestive.value = fms;
+    this.moteU.uOpacity.value *= 1 - 0.6 * fms;
 
     // --- planet --------------------------------------------------------------
     this.planetAnchor.visible = planetFade > 0.001;

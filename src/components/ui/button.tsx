@@ -9,11 +9,11 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-gradient-to-b from-[#047857] to-[#065F46] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(10,40,70,0.2),0_10px_24px_-12px_rgba(4,120,87,0.55)] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(10,40,70,0.2),0_14px_30px_-12px_rgba(4,120,87,0.7)] dark:bg-[linear-gradient(180deg,#7DF7C2_0%,#4BF0A8_45%,#2FD893_100%)] dark:text-[#03241A] dark:shadow-[inset_0_1px_0_rgba(255,255,255,.5),0_1px_2px_rgba(0,0,0,.4),0_14px_30px_-12px_rgba(75,240,168,.55)] dark:hover:brightness-105 dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,.5),0_1px_2px_rgba(0,0,0,.4),0_16px_36px_-12px_rgba(75,240,168,.75)]",
+          "btn-primary bg-gradient-to-b from-[#047857] to-[#065F46] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(10,40,70,0.2),0_10px_24px_-12px_rgba(4,120,87,0.55)] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(10,40,70,0.2),0_14px_30px_-12px_rgba(4,120,87,0.7)] dark:bg-[linear-gradient(180deg,#7DF7C2_0%,#4BF0A8_45%,#2FD893_100%)] dark:text-[#03241A] dark:shadow-[inset_0_1px_0_rgba(255,255,255,.5),0_1px_2px_rgba(0,0,0,.4),0_14px_30px_-12px_rgba(75,240,168,.55)] dark:hover:brightness-105 dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,.5),0_1px_2px_rgba(0,0,0,.4),0_16px_36px_-12px_rgba(75,240,168,.75)]",
         secondary:
-          "border border-border bg-secondary text-secondary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-accent",
+          "btn-soft border border-border bg-secondary text-secondary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-accent",
         outline:
-          "border border-border bg-card/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md hover:border-[color-mix(in_srgb,var(--aurora-2)_45%,transparent)] hover:bg-accent/60 hover:text-foreground",
+          "btn-soft border border-border bg-card/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md hover:border-[color-mix(in_srgb,var(--aurora-2)_45%,transparent)] hover:bg-accent/60 hover:text-foreground",
         ghost: "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
         destructive:
           "bg-destructive text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:opacity-90",

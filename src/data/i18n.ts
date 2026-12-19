@@ -127,6 +127,17 @@ export type UiCopy = {
     saveStep: (title: string) => string;
     removeSaved: (title: string) => string;
   };
+  festive: {
+    toggleLabel: string;
+    toggleOn: string;
+    toggleOff: string;
+    greeting: (year: number) => string;
+    countdown: (days: number) => string;
+    christmasDay: string;
+    newYear: (year: number) => string;
+    sleighHint: string;
+    footer: string;
+  };
   footer: {
     tagline: string;
     backToPortal: string;
@@ -267,6 +278,17 @@ export const UI_COPY: Record<Language, UiCopy> = {
       showDetails: title => `Show details for ${title}`,
       saveStep: title => `Save ${title}`,
       removeSaved: title => `Remove ${title} from saved`,
+    },
+    festive: {
+      toggleLabel: "Festive theme",
+      toggleOn: "Turn festive theme off",
+      toggleOff: "Turn festive theme on",
+      greeting: year => `Merry Christmas & Happy New Year ${year}`,
+      countdown: days => (days === 1 ? "1 day until Christmas" : `${days} days until Christmas`),
+      christmasDay: "Merry Christmas!",
+      newYear: year => `Happy New Year ${year}`,
+      sleighHint: "Call Santa's sleigh across the sky",
+      footer: "Merry Christmas & Happy New Year",
     },
     footer: {
       tagline: "AC · Agentic Coding Roadmap · Open Learning Dimension",
@@ -446,6 +468,17 @@ export const UI_COPY: Record<Language, UiCopy> = {
       showDetails: title => `${title} အသေးစိတ် ကြည့်မယ်`,
       saveStep: title => `${title} ကို သိမ်းမယ်`,
       removeSaved: title => `${title} ကို သိမ်းထားမှုမှ ဖယ်မယ်`,
+    },
+    festive: {
+      toggleLabel: "ပွဲတော် အပြင်အဆင်",
+      toggleOn: "ပွဲတော် အပြင်အဆင်ကို ပိတ်မယ်",
+      toggleOff: "ပွဲတော် အပြင်အဆင်ကို ဖွင့်မယ်",
+      greeting: year => `ခရစ္စမတ်ပွဲတော်မှာ ပျော်ရွှင်ပါစေ — ${year} နှစ်သစ်ကူး မင်္ဂလာပါ`,
+      countdown: days => `ခရစ္စမတ်ရောက်ဖို့ ${days} ရက် လိုပါသေးတယ်`,
+      christmasDay: "ခရစ္စမတ်ပွဲတော်မှာ ပျော်ရွှင်ပါစေ!",
+      newYear: year => `${year} နှစ်သစ်ကူး မင်္ဂလာပါ`,
+      sleighHint: "ဆန်တာကလော့စ်ရဲ့ လှည်းကို ကောင်းကင်ပေါ် ခေါ်မယ်",
+      footer: "ခရစ္စမတ်နှင့် နှစ်သစ်ကူး မင်္ဂလာပါ",
     },
     footer: {
       tagline: "AC · Agentic Coding လမ်းညွှန် · အခမဲ့ သင်ယူမှုကမ္ဘာ",

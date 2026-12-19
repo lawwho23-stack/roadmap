@@ -39,28 +39,30 @@ export interface RidgeOptions {
  * Ridged-fbm mountain ridge, faceted (non-indexed), with a per-vertex
  * material class `aMat` (0 rock → 0.5 ice → 1 snow) so the theme can recolour it.
  */
+/** Ridge surface height at world x and ridge-local z (z - o.z), before faceting. */
+export function ridgeHeight(simplex: SimplexNoise, o: RidgeOptions, x: number, z: number): number {
+  let h = 0;
+  let amp = 1;
+  let f = o.freq;
+  for (let k = 0; k < 5; k++) {
+    h += amp * (1 - Math.abs(simplex.noise(x * f + o.seed, z * f - o.seed * 0.7)));
+    amp *= 0.5;
+    f *= 2.07;
+  }
+  h /= 1.9375;
+  // Back edge tall, front edge sinks below the water line.
+  const back = smooth(-z, -o.depth * 0.5, o.depth * 0.35);
+  const front = smooth(-z, -o.depth * 0.5, -o.depth * 0.15);
+  const channel = o.channel > 0 ? 0.18 + 0.82 * smooth(Math.abs(x), o.channel * 0.4, o.channel * 1.6) : 1;
+  return Math.pow(h, 2.6) * o.height * (0.2 + 0.8 * back) * channel * front - 0.6;
+}
+
 export function buildRidge(simplex: SimplexNoise, o: RidgeOptions): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(o.width, o.depth, o.segX, o.segZ);
   g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    let h = 0;
-    let amp = 1;
-    let f = o.freq;
-    for (let k = 0; k < 5; k++) {
-      h += amp * (1 - Math.abs(simplex.noise(x * f + o.seed, z * f - o.seed * 0.7)));
-      amp *= 0.5;
-      f *= 2.07;
-    }
-    h /= 1.9375;
-    // Back edge tall, front edge sinks below the water line.
-    const back = smooth(-z, -o.depth * 0.5, o.depth * 0.35);
-    const front = smooth(-z, -o.depth * 0.5, -o.depth * 0.15);
-    const channel = o.channel > 0 ? 0.18 + 0.82 * smooth(Math.abs(x), o.channel * 0.4, o.channel * 1.6) : 1;
-    const y = Math.pow(h, 2.6) * o.height * (0.2 + 0.8 * back) * channel * front - 0.6;
-    pos.setY(i, y);
+    pos.setY(i, ridgeHeight(simplex, o, pos.getX(i), pos.getZ(i)));
   }
   g.translate(0, 0, o.z);
   const geo = g.toNonIndexed();
@@ -69,21 +71,23 @@ export function buildRidge(simplex: SimplexNoise, o: RidgeOptions): THREE.Buffer
   return paintTerrain(geo, o.height);
 }
 
+/** Foreground shelf height at world x and local z (world z - 4). */
+export function foregroundHeight(simplex: SimplexNoise, x: number, z: number): number {
+  const n = 1 - Math.abs(simplex.noise(x * 0.09 + 40, z * 0.09));
+  const n2 = simplex.noise(x * 0.3, z * 0.3 + 9);
+  // Rocky outcrops frame the lower corners; the centre stays open water.
+  const side = smooth(Math.abs(x), 6, 34);
+  const shore = smooth(z, -13, -2);
+  return (side * (1.2 + n * 3.2 + Math.max(0, Math.abs(x) - 30) * 0.12) + n2 * 0.25) * shore - 0.7;
+}
+
 /** Low icy shelf the viewer stands on; rises at the sides to frame the view. */
 export function buildForeground(simplex: SimplexNoise, segX: number, segZ: number): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(140, 26, segX, segZ);
   g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    const n = 1 - Math.abs(simplex.noise(x * 0.09 + 40, z * 0.09));
-    const n2 = simplex.noise(x * 0.3, z * 0.3 + 9);
-    // Rocky outcrops frame the lower corners; the centre stays open water.
-    const side = smooth(Math.abs(x), 6, 34);
-    const shore = smooth(z, -13, -2);
-    const y = (side * (1.2 + n * 3.2 + Math.max(0, Math.abs(x) - 30) * 0.12) + n2 * 0.25) * shore - 0.7;
-    pos.setY(i, y);
+    pos.setY(i, foregroundHeight(simplex, pos.getX(i), pos.getZ(i)));
   }
   g.translate(0, 0, 4);
   const geo = g.toNonIndexed();

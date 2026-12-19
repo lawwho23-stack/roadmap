@@ -2,7 +2,7 @@
 
 import { useRef, useState, type RefObject } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Menu, RotateCcw, Send, Star, X } from "lucide-react";
+import { Menu, RotateCcw, Send, Snowflake, Star, TreePine, X } from "lucide-react";
 import { ROADMAP_LEVELS } from "@/data/roadmap";
 import type { Language, UiCopy } from "@/data/i18n";
 import { Logo } from "@/components/logo";
@@ -35,7 +35,57 @@ type SiteHeaderProps = {
   onNavigate: (id: string) => void;
   onReset: () => void;
   chipRef: RefObject<HTMLButtonElement | null>;
+  festive: boolean;
+  onToggleFestive: () => void;
 };
+
+const LIGHT_COUNT = 44;
+
+/** Twinkling string lights hanging from the header's bottom edge (festive only, decorative). */
+function StringLights() {
+  return (
+    <div aria-hidden="true" className="festive-lights festive-only flex">
+      {Array.from({ length: LIGHT_COUNT }, (_, i) => (
+        <span key={i}>
+          <i style={{ ["--delay" as string]: `${((i * 0.73) % 2.6).toFixed(2)}s` }} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function FestiveToggle({
+  festive,
+  onToggle,
+  t,
+  className,
+  withLabel = false,
+}: {
+  festive: boolean;
+  onToggle: () => void;
+  t: UiCopy;
+  className?: string;
+  withLabel?: boolean;
+}) {
+  const Icon = festive ? TreePine : Snowflake;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={festive}
+      aria-label={withLabel ? undefined : t.festive.toggleLabel}
+      title={festive ? t.festive.toggleOn : t.festive.toggleOff}
+      className={cn(
+        "festive-dust inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card/75 text-muted-foreground shadow-xs backdrop-blur-md transition-colors hover:text-foreground",
+        festive && "border-[color-mix(in_srgb,var(--holly)_40%,transparent)] text-[var(--pine)]",
+        className,
+      )}
+    >
+      <Icon className={cn("size-4", festive && "drop-shadow-[0_0_6px_var(--gold-bright)]")} aria-hidden="true" />
+      {withLabel && <span>{t.festive.toggleLabel}</span>}
+    </button>
+  );
+}
 
 const NAV_LINK =
   "relative whitespace-nowrap py-1 transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-center after:scale-x-0 after:bg-[image:var(--aurora-gradient)] after:transition-transform after:duration-300 hover:text-foreground hover:after:scale-x-100";
@@ -50,6 +100,8 @@ export function SiteHeader({
   onNavigate,
   onReset,
   chipRef,
+  festive,
+  onToggleFestive,
 }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pendingNavRef = useRef<string | null>(null);
@@ -112,7 +164,7 @@ export function SiteHeader({
             onClick={() => onNavigate("journey")}
             aria-label={`Learning progress: ${overall.completed} of ${overall.total} steps completed`}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card/75 pr-2.5 pl-1 font-mono text-[11px] font-medium text-foreground shadow-xs backdrop-blur-md transition-[border-color,box-shadow] duration-200 hover:border-[color-mix(in_srgb,var(--mint)_45%,transparent)]",
+              "festive-dust inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card/75 pr-2.5 pl-1 font-mono text-[11px] font-medium text-foreground shadow-xs backdrop-blur-md transition-[border-color,box-shadow] duration-200 hover:border-[color-mix(in_srgb,var(--mint)_45%,transparent)]",
               allDone && "border-[color-mix(in_srgb,var(--dawn)_40%,transparent)]",
             )}
           >
@@ -172,6 +224,7 @@ export function SiteHeader({
             </button>
           </div>
 
+          <FestiveToggle festive={festive} onToggle={onToggleFestive} t={t} className="hidden size-8 sm:inline-flex" />
           <ThemeToggle className="size-8" />
 
           {/* Menu sheet (<1024px) */}
@@ -284,6 +337,14 @@ export function SiteHeader({
                   </div>
                 </div>
 
+                <FestiveToggle
+                  festive={festive}
+                  onToggle={onToggleFestive}
+                  t={t}
+                  withLabel
+                  className={cn("h-10 w-full justify-start px-4 text-sm font-medium", lang === "my" && "leading-[1.7]")}
+                />
+
                 <div className="mt-auto">
                   <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                     {t.menu.linksHeading}
@@ -316,6 +377,7 @@ export function SiteHeader({
         </div>
       </div>
       <div className="hairline-beam" aria-hidden="true" />
+      <StringLights />
     </header>
   );
 }

@@ -188,21 +188,43 @@ export function burstParticles(host: HTMLElement, accent: string) {
   }
 
   const coarse = window.matchMedia("(pointer: coarse)").matches;
-  const count = coarse ? 8 : 16;
+  const festive = document.documentElement.classList.contains("festive");
+  const count = coarse ? (festive ? 12 : 8) : festive ? 22 : 16;
   const sparks: HTMLSpanElement[] = [];
   for (let i = 0; i < count; i++) {
     const spark = document.createElement("span");
-    spark.className = "burst-spark";
     const roll = Math.random();
-    const color = roll < 0.7 ? accent : roll < 0.9 ? "var(--glacier)" : "var(--dawn)";
-    const d = 4 + Math.random() * 2;
-    Object.assign(spark.style, {
-      width: `${d}px`,
-      height: `${d}px`,
-      marginLeft: `${-d / 2}px`,
-      marginTop: `${-d / 2}px`,
-      color,
-    });
+    if (festive) {
+      // Festive confetti: holly / gold / pine ribbons, snowflakes and a few accent sparks
+      if (roll < 0.5) {
+        spark.className = "burst-confetti";
+        const w = 3 + Math.random() * 2;
+        const h = 6 + Math.random() * 4;
+        Object.assign(spark.style, {
+          width: `${w}px`,
+          height: `${h}px`,
+          marginLeft: `${-w / 2}px`,
+          marginTop: `${-h / 2}px`,
+          color: FESTIVE_CONFETTI[i % FESTIVE_CONFETTI.length],
+        });
+      } else if (roll < 0.8) {
+        spark.className = "burst-flake";
+      } else {
+        spark.className = "burst-spark";
+        Object.assign(spark.style, { width: "5px", height: "5px", marginLeft: "-2.5px", marginTop: "-2.5px", color: accent });
+      }
+    } else {
+      spark.className = "burst-spark";
+      const color = roll < 0.7 ? accent : roll < 0.9 ? "var(--glacier)" : "var(--dawn)";
+      const d = 4 + Math.random() * 2;
+      Object.assign(spark.style, {
+        width: `${d}px`,
+        height: `${d}px`,
+        marginLeft: `${-d / 2}px`,
+        marginTop: `${-d / 2}px`,
+        color,
+      });
+    }
     layer.appendChild(spark);
     sparks.push(spark);
   }
@@ -211,7 +233,20 @@ export function burstParticles(host: HTMLElement, accent: string) {
   tl.fromTo(ring, { scale: 1, opacity: 0.7 }, { scale: 2.6, opacity: 0, duration: 0.7, ease: "power2.out" }, 0);
   sparks.forEach((spark, i) => {
     const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
-    const radius = 28 + Math.random() * 36;
+    const radius = (festive ? 34 : 28) + Math.random() * (festive ? 44 : 36);
+    if (festive) {
+      // Burst out, then flutter down a little like real confetti
+      const dx = Math.cos(angle) * radius;
+      const dy = Math.sin(angle) * radius;
+      tl.fromTo(
+        spark,
+        { x: 0, y: 0, scale: 0.4, rotation: 0, opacity: 1 },
+        { x: dx, y: dy, scale: 1, rotation: (Math.random() - 0.5) * 540, duration: 0.55, ease: "power3.out" },
+        i * 0.008,
+      );
+      tl.to(spark, { y: dy + 18 + Math.random() * 16, x: dx + (Math.random() - 0.5) * 14, opacity: 0, duration: 0.7, ease: "sine.in" }, i * 0.008 + 0.5);
+      return;
+    }
     tl.fromTo(
       spark,
       { x: 0, y: 0, scale: 1, opacity: 1 },
@@ -226,7 +261,21 @@ export function burstParticles(host: HTMLElement, accent: string) {
       i * 0.01,
     );
   });
+
+  if (festive) {
+    // A tiny gift pops out of the node
+    const gift = document.createElement("span");
+    gift.className = "burst-gift";
+    gift.innerHTML = GIFT_SVG;
+    layer.appendChild(gift);
+    tl.fromTo(gift, { y: 0, scale: 0, rotation: -20, opacity: 1 }, { y: -30, scale: 1, rotation: 8, duration: 0.5, ease: "back.out(2.6)" }, 0.05);
+    tl.to(gift, { y: -42, opacity: 0, duration: 0.45, ease: "power2.in" }, 0.75);
+  }
 }
+
+const FESTIVE_CONFETTI = ["var(--holly)", "var(--gold-bright)", "var(--pine)", "#ff4d6d", "#ffd166"] as const;
+const GIFT_SVG =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
 
 /** Pop a node: scale .7 → 1 with an overshoot. */
 export function popElement(el: HTMLElement | null) {
@@ -287,4 +336,61 @@ export function CursorGlow() {
   }, []);
 
   return <div ref={ref} aria-hidden="true" className="cursor-glow" data-visible="false" />;
+}
+
+/**
+ * Festive cursor trail: tiny snowflakes drift down from the pointer.
+ * Desktop fine pointer only, never under reduced motion; capped at 18 live flakes.
+ */
+export function SnowTrail({ active }: { active: boolean }) {
+  useEffect(() => {
+    if (!active) return;
+    ensureGsapRegistered();
+    const mm = gsap.matchMedia();
+    mm.add(FINE_POINTER, () => {
+      let live = 0;
+      let last = 0;
+      let lastX = 0;
+      let lastY = 0;
+      const onMove = (e: PointerEvent) => {
+        if (e.pointerType !== "mouse") return;
+        const now = performance.now();
+        const dist = Math.hypot(e.clientX - lastX, e.clientY - lastY);
+        if (now - last < 45 || dist < 14 || live >= 18) return;
+        last = now;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        const flake = document.createElement("span");
+        flake.className = "snow-trail-flake";
+        flake.setAttribute("aria-hidden", "true");
+        document.body.appendChild(flake);
+        live++;
+        const s = 0.5 + Math.random() * 0.7;
+        gsap.fromTo(
+          flake,
+          { x: e.clientX, y: e.clientY, scale: s, rotation: Math.random() * 90, opacity: 0.95 },
+          {
+            x: e.clientX + (Math.random() - 0.5) * 36,
+            y: e.clientY + 34 + Math.random() * 30,
+            rotation: "+=120",
+            opacity: 0,
+            duration: 1 + Math.random() * 0.5,
+            ease: "sine.out",
+            onComplete: () => {
+              flake.remove();
+              live--;
+            },
+          },
+        );
+      };
+      window.addEventListener("pointermove", onMove, { passive: true });
+      return () => {
+        window.removeEventListener("pointermove", onMove);
+        document.querySelectorAll(".snow-trail-flake").forEach(el => el.remove());
+      };
+    });
+    return () => mm.revert();
+  }, [active]);
+
+  return null;
 }
